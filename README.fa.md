@@ -43,11 +43,11 @@
 1. **Plugins** را در DSH باز کنید.
 2. **Add plugin** را انتخاب کنید.
 3. نشانی بستهٔ انتشار زیر را وارد کنید و **Install** را بزنید:
-   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.0/dsh-github-sync-1.0.0.tgz`
+   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.1/dsh-github-sync-1.0.1.tgz`
 4. مطمئن شوید بسته و ردیف **GitHub sync** فعال هستند.
 5. ورودی **همگام‌سازی گیت‌هاب** را در نوار کناری چپ باز کنید. اگر ورودی هنوز دیده نمی‌شود، یک بار پنجره را دوباره بارگذاری کنید.
 
-بستهٔ انتشار یک عکس فوری بسته‌بندی‌شده از نسخهٔ 1.0.0 است. DSH آن را از طریق HTTPS دانلود می‌کند و Git را اجرا نمی‌کند. برای دریافت تغییرات بعدی، از گزینهٔ گیت استفاده کنید یا بستهٔ انتشار جدیدتر را نصب کنید.
+بستهٔ انتشار یک عکس فوری بسته‌بندی‌شده از نسخهٔ 1.0.1 است. DSH آن را از طریق HTTPS دانلود می‌کند و Git را اجرا نمی‌کند. برای دریافت تغییرات بعدی، از گزینهٔ گیت استفاده کنید یا بستهٔ انتشار جدیدتر را نصب کنید.
 
 ### گزینهٔ ب — مخزن گیت (نیازمند Git)
 
@@ -65,6 +65,23 @@
 
 اگر **Add plugin** خطای `[ERR_PNPM_GIT_RESOLVE_FAILED]` با پیام `'git' is not recognized as an internal or external command` را نشان داد، Git در محیطی که DSH را اجرا می‌کند روی PATH نیست. در ویندوز Git for Windows را نصب کنید، مطمئن شوید `git --version` در یک ترمینال تازه کار می‌کند، سپس DSH را کامل restart کنید و دوباره تلاش کنید. راهنمای SSH (`git config ... insteadOf ...`) در انتهای آن پیام pnpm مشکل پیدا نشدن دستور `git` را حل نمی‌کند؛ اگر نمی‌توانید Git را نصب کنید، از گزینهٔ الف استفاده کنید.
 
+### خط فرمان
+
+اگر دستور `dsh` روی PATH است، بسته را با یکی از دستورهای زیر در پروفایلی که DSH را اجرا می‌کند نصب کنید؛ در نمونه‌ها `<profile>` جای نام پروفایل است (برای پروفایل Desktop نام `desktop` است).
+
+```sh
+# Git install (Git must be on PATH)
+dsh plugin --profile <profile> add github:mosimos906/DeepSeekHarnessSyncOnGithub
+
+# Release tarball install (no Git required)
+dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.1/dsh-github-sync-1.0.1.tgz
+
+# Remove the plugin and its bundle layer
+dsh plugin --profile <profile> remove dsh-github-sync
+```
+
+`dsh plugin add` بسته را در آن پروفایل ثبت می‌کند. `dsh plugin remove` هم وابستگی و هم لایهٔ بسته را حذف می‌کند. اگر `dsh` روی PATH نیست، از صفحهٔ Plugins استفاده کنید؛ منوی برنامه می‌تواند دستور `dsh` را نصب کند.
+
 ### نصب از یک checkout محلی
 
 برای توسعه، این پوشه را به‌عنوان بسته محلی نصب کنید:
@@ -73,6 +90,22 @@
 2. **Add plugin** را انتخاب کنید و این پوشه بسته را برگزینید، یا پوشه را با دستور نصب افزونه DSH نصب کنید.
 3. مطمئن شوید ردیف افزونه **GitHub sync** فعال است.
 4. ورودی **همگام‌سازی گیت‌هاب** را در نوار کناری چپ باز کنید. اگر ورودی هنوز دیده نمی‌شود، یک بار پنجره را دوباره بارگذاری کنید.
+
+## حذف افزونه
+
+### از DSH
+
+در **Plugins**، بستهٔ **GitHub sync** را پیدا کنید و گزینهٔ حذف (Remove/Uninstall) را بزنید. از خط فرمان:
+
+```sh
+dsh plugin --profile <profile> remove dsh-github-sync
+```
+
+این دستور هم وابستگی و هم لایهٔ بسته را حذف می‌کند. `<profile>` همان پروفایلی است که افزونه روی آن نصب است (مثلاً `desktop`).
+
+حذف افزونه داده‌های شما را پاک نمی‌کند. sessionهای DSH، فهرست فضاهای کاری، پیش‌تنظیم‌های عامل، مخزن خصوصی همگام‌سازی و فایل‌های همگام‌شده روی دستگاه‌های دیگر حذف نمی‌شوند. checkout محلی افزونه و مخزن عمومی آن هم حذف نمی‌شوند.
+
+اگر توکن GitHub را در افزونه ذخیره کرده‌اید، حذف افزونه آن را از سرویس اعتبارنامهٔ DSH پاک نمی‌کند. اگر می‌خواهید توکن پاک شود، پیش از حذف افزونه از **همگام‌سازی گیت‌هاب → حذف توکن ذخیره‌شده** استفاده کنید. برای حذف مخزن همگام‌سازی هم باید آن را در GitHub حذف کنید.
 
 ## نخستین همگام‌سازی
 

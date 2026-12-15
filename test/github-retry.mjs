@@ -1,7 +1,7 @@
 /**
- * Large blob writes can be throttled by GitHub with a misleading 401 while
- * reads with the same token still work. This checks the backoff path without
- * touching the network.
+ * Large blob writes can be throttled by GitHub with a misleading 401 or 400
+ * while reads with the same token still work. This checks the backoff path
+ * without touching the network.
  */
 
 import assert from 'node:assert/strict'
@@ -40,7 +40,9 @@ function fakeFetch(state) {
       state.blobAttempts += 1
       if (state.blobFailures > 0) {
         state.blobFailures -= 1
-        return makeResponse(401, { message: 'Bad credentials' })
+        return makeResponse(state.blobFailureStatus ?? 401, {
+          message: state.blobFailureStatus === 400 ? 'Bad Request' : 'Bad credentials',
+        })
       }
       const body = JSON.parse(String(init.body))
       const bytes = Buffer.from(body.content, 'base64')
@@ -72,6 +74,17 @@ try {
     assert.equal(result.commit, 'commit-2')
   }
   {
+    const state = { blobAttempts: 0, blobFailures: 2, blobFailureStatus: 400 }
+    globalThis.fetch = fakeFetch(state)
+    const vault = new GitHubVault({ token: 'test-token', repo: 'o/r' })
+    const result = await vault.pushFiles(new Map([['large.bin', Buffer.from('synthetic')]]), 'test push', {
+      blobRetryDelays: [0, 0],
+    })
+    assert.equal(state.blobAttempts, 3, 'a throttled 400 blob write should be retried until accepted')
+    assert.deepEqual(result.written, ['large.bin'])
+    assert.equal(result.commit, 'commit-2')
+  }
+  {
     const state = { blobAttempts: 0, blobFailures: 99 }
     globalThis.fetch = async (url, init = {}) => {
       const path = new URL(String(url)).pathname
@@ -88,6 +101,19 @@ try {
       (error) => error.status === 401,
     )
     assert.equal(state.blobAttempts, 1, 'a real credential failure should not be retried')
+  }
+  {
+    globalThis.fetch = async () => new Response('plain-text failure', {
+      status: 400,
+      headers: { 'content-type': 'text/plain' },
+    })
+    const vault = new GitHubVault({ token: 'test-token', repo: 'o/r' })
+    await assert.rejects(
+      () => vault.repoInfo(),
+      (error) => error.status === 400
+        && error.details === 'plain-text failure'
+        && error.message.includes('plain-text failure'),
+    )
   }
 } finally {
   globalThis.fetch = originalFetch

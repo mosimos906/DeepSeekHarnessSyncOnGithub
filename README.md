@@ -43,11 +43,11 @@ The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://gith
 1. Open **Plugins** in DSH.
 2. Choose **Add plugin**.
 3. Enter this release asset URL and choose **Install**:
-   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.0/dsh-github-sync-1.0.0.tgz`
+   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.1/dsh-github-sync-1.0.1.tgz`
 4. Make sure the **GitHub sync** bundle and row are enabled.
 5. Open **GitHub sync** in the left sidebar. If it is not visible yet, reload the window once after installation.
 
-The release tarball is a packaged snapshot of version 1.0.0. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option or install a newer release tarball.
+The release tarball is a packaged snapshot of version 1.0.1. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option or install a newer release tarball.
 
 ### Option B — Git repository (requires Git)
 
@@ -65,6 +65,23 @@ Both installation methods use the normal DSH bundle manifest (`dsh.bundle.patch`
 
 If **Add plugin** reports `[ERR_PNPM_GIT_RESOLVE_FAILED]` with `'git' is not recognized as an internal or external command`, Git is missing from the environment that runs DSH. On Windows, install Git for Windows, make sure `git --version` works in a new terminal, then restart DSH completely and retry. The `git config ... insteadOf ...` SSH hint at the end of that pnpm error does not fix a missing `git` command; use Option A if you cannot install Git.
 
+### Command line
+
+If the `dsh` command is on PATH, install the bundle into a profile with one of these commands. Use the profile that runs DSH; the examples use the placeholder `<profile>` (for the Desktop profile the name is `desktop`).
+
+```sh
+# Git install (Git must be on PATH)
+dsh plugin --profile <profile> add github:mosimos906/DeepSeekHarnessSyncOnGithub
+
+# Release tarball install (no Git required)
+dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.1/dsh-github-sync-1.0.1.tgz
+
+# Remove the plugin and its bundle layer
+dsh plugin --profile <profile> remove dsh-github-sync
+```
+
+`dsh plugin add` records the bundle in that profile. `dsh plugin remove` removes both the dependency and the bundle layer. If `dsh` is not on PATH, use the Plugins page; the app menu can install the `dsh` command.
+
 ### Install from a local checkout
 
 For development, install this directory as a local plugin bundle:
@@ -73,6 +90,22 @@ For development, install this directory as a local plugin bundle:
 2. Choose **Add plugin** and select this package directory, or install the directory with your DSH plugin installation command.
 3. Make sure the **GitHub sync** plugin row is enabled.
 4. Open **GitHub sync** in the left sidebar. If the entry is not visible yet, reload the window once after installation.
+
+## Uninstall
+
+### From DSH
+
+Open **Plugins**, find the **GitHub sync** bundle, and use its remove/uninstall action. From the command line:
+
+```sh
+dsh plugin --profile <profile> remove dsh-github-sync
+```
+
+This removes both the dependency and the bundle layer. Use the profile that holds the plugin (for example `desktop`).
+
+Uninstalling the plugin leaves your data in place. DSH sessions, the workspace registry, agent presets, the private sync repository and its synced files on other devices are not deleted. The local plugin checkout and the public plugin repository are also kept.
+
+If you saved a GitHub token in the plugin, removing the plugin does not delete it from DSH's credential store. Before removing the plugin, use **GitHub sync → Remove saved token** if you want to remove that token. To delete the sync repository itself, remove it on GitHub.
 
 ## First sync
 
