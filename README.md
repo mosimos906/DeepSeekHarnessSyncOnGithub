@@ -31,11 +31,27 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 - A GitHub.com account and a private repository. GitHub Enterprise Server is not supported; the API host is fixed to `api.github.com`.
 - A fresh repository for this build (vault format 2). A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
 - Network access from the machine running DSH to GitHub.
+- Git on the PATH of the environment that runs DSH when installing from the Git repository (Option B). The release tarball (Option A) does not need Git.
 - A personal access token, an OAuth App, the GitHub CLI, or a DSH-stored token. The plugin itself ships no embedded token or OAuth App.
 
 ## Install from GitHub
 
-The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub).
+The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub). There are two ways to install it. The release tarball is the simplest if Git is not installed.
+
+### Option A — Release tarball (no Git required)
+
+1. Open **Plugins** in DSH.
+2. Choose **Add plugin**.
+3. Enter this release asset URL and choose **Install**:
+   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.0/dsh-github-sync-1.0.0.tgz`
+4. Make sure the **GitHub sync** bundle and row are enabled.
+5. Open **GitHub sync** in the left sidebar. If it is not visible yet, reload the window once after installation.
+
+The release tarball is a packaged snapshot of version 1.0.0. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option or install a newer release tarball.
+
+### Option B — Git repository (requires Git)
+
+The **Add plugin** dialog passes a Git address to DSH's package manager, which runs `git ls-remote` before downloading. Git must be installed and on the PATH of the environment that launches DSH.
 
 1. Open **Plugins** in DSH.
 2. Choose **Add plugin**.
@@ -45,7 +61,9 @@ The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://gith
 4. Make sure the **GitHub sync** bundle and row are enabled.
 5. Open **GitHub sync** in the left sidebar. If it is not visible yet, reload the window once after installation.
 
-The package uses the normal DSH bundle manifest (`dsh.bundle.patch`). DSH reads it from the repository root, checks `engines.dsh`, and adds it to the current profile; no build step is involved. On a second device, install the same Git address.
+Both installation methods use the normal DSH bundle manifest (`dsh.bundle.patch`). DSH reads it from the package root, checks `engines.dsh`, and adds it to the current profile; no build step is involved. On a second device, install using either the release tarball or the same Git address.
+
+If **Add plugin** reports `[ERR_PNPM_GIT_RESOLVE_FAILED]` with `'git' is not recognized as an internal or external command`, Git is missing from the environment that runs DSH. On Windows, install Git for Windows, make sure `git --version` works in a new terminal, then restart DSH completely and retry. The `git config ... insteadOf ...` SSH hint at the end of that pnpm error does not fix a missing `git` command; use Option A if you cannot install Git.
 
 ### Install from a local checkout
 
@@ -62,7 +80,7 @@ For development, install this directory as a local plugin bundle:
 2. Under **GitHub account**, grant access to a private repository. The recommended way is a fine-grained personal access token with **Contents: read and write**; add **Repository creation: read and write** only if you want the panel to create the repository for you. Paste it and choose **Save token**. The token is validated with GitHub before it is stored.
 3. Enter the repository as `owner/name` under **Private repository** and choose **Save**. If the repository does not exist and the token is allowed to create it, choose **Create private repository**.
 4. Choose **Preview session changes**, then **Push to GitHub**.
-5. On the second installation, install the plugin from the same Git address, grant access to the same repository, and enter the same `owner/name`. Before that device's first pull, have a local DSH workspace for each local project checkout you want mapped, or add path rules in the panel. Then choose **Pull from GitHub**.
+5. On the second installation, install the plugin the same way (release tarball or Git address), grant access to the same repository, and enter the same `owner/name`. Before that device's first pull, have a local DSH workspace for each local project checkout you want mapped, or add path rules in the panel. Then choose **Pull from GitHub**.
 
 If you need the complete list of access methods, permission details, organization rules and troubleshooting, read the [English access guide](docs/GITHUB-ACCESS.md) or the [Persian access guide](docs/GITHUB-ACCESS.fa.md).
 
