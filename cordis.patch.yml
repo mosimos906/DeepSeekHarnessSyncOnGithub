@@ -1,0 +1,6 @@
+# Register the GitHub Sync row. User preferences (repository, token, schedule)
+# live in DSH's storage and credential service rather than in this row.
+- insert:
+    - id: dsh-github-sync
+      name: dsh-github-sync
+      config: {}

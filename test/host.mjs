@@ -1,0 +1,369 @@
+/**
+ * Host-route and tool harness for DSH GitHub Sync.
+ *
+ * Runs the real Host plugin against a throwaway DSH home, fake DSH services and
+ * a fake GitHub REST API. No network, no real credential, and no write outside
+ * the temporary directory.
+ */
+
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const home = await mkdtemp(join(tmpdir(), 'dsh-github-sync-host-'))
+await mkdir(join(home, 'storages'), { recursive: true })
+await mkdir(join(home, 'sessions'), { recursive: true })
+await mkdir(join(home, 'empty-bin'), { recursive: true })
+
+const savedEnv = {}
+for (const key of ['DSH_HOME', 'DSH_PROFILE', 'PATH', 'GITHUB_TOKEN', 'GH_TOKEN']) {
+  savedEnv[key] = process.env[key]
+}
+process.env.DSH_HOME = home
+process.env.DSH_PROFILE = 'desktop'
+// Keep the optional `gh auth token` fallback from reaching a real CLI login.
+process.env.PATH = join(home, 'empty-bin')
+delete process.env.GITHUB_TOKEN
+delete process.env.GH_TOKEN
+
+const state = { privateRepository: true }
+
+/** A tiny real Response-based fake for the GitHub endpoints the test exercises. */
+globalThis.fetch = async (url, init = {}) => {
+  const parsed = new URL(String(url))
+  const headers = init.headers ?? {}
+  const authorization = headers.Authorization ?? headers.authorization ?? ''
+  const json = (status, body, extra = {}) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'content-type': 'application/json', ...extra },
+    })
+  if (!String(authorization).startsWith('Bearer ')) return json(401, { message: 'Requires authentication' })
+  if (parsed.pathname === '/user') return json(200, { login: 'alice', name: 'Alice Example' })
+  if (parsed.pathname === '/repos/alice/vault') {
+    return json(200, {
+      full_name: 'alice/vault',
+      private: state.privateRepository,
+      default_branch: 'main',
+      permissions: { push: true },
+      html_url: 'https://github.com/alice/vault',
+    })
+  }
+  if (parsed.pathname === '/repos/alice/vault/git/ref/heads/main') {
+    return json(404, { message: 'Not Found' })
+  }
+  return json(404, { message: `Unhandled fake URL: ${parsed.pathname}` })
+}
+
+const { apply } = await import('../index.js')
+
+const routes = new Map()
+const credentials = new Map()
+const cleanups = []
+let tool
+
+const credentialsService = {
+  async resolve(ref) {
+    const value = credentials.get(ref)
+    return value === undefined ? undefined : { value, source: 'credentials' }
+  },
+  async set(ref, value) {
+    credentials.set(ref, value)
+  },
+  async unset(ref) {
+    credentials.delete(ref)
+  },
+}
+
+const ctx = {
+  get(service) {
+    switch (service) {
+      case 'credentials':
+        return credentialsService
+      case 'agents':
+        return { list: () => [] }
+      case 'sessions':
+        return { list: () => [] }
+      default:
+        return undefined
+    }
+  },
+  inject(_deps, callback) {
+    callback(ctx)
+  },
+  effect(fn) {
+    const dispose = fn()
+    if (typeof dispose === 'function') cleanups.push(dispose)
+    return () => {}
+  },
+  on() {
+    return () => {}
+  },
+  tools: {
+    register(definition) {
+      tool = definition
+    },
+  },
+  webServer: {
+    register(route) {
+      routes.set(route.path, route)
+      return () => routes.delete(route.path)
+    },
+  },
+}
+
+apply(ctx, {})
+
+function makeRequest(method, body, headers = {}) {
+  const payload = body === undefined ? [] : [Buffer.from(JSON.stringify(body))]
+  return {
+    method,
+    headers: {
+      host: '127.0.0.1:6799',
+      origin: 'http://127.0.0.1:6799',
+      'sec-fetch-site': 'same-origin',
+      ...headers,
+    },
+    socket: { remoteAddress: '127.0.0.1' },
+    async *[Symbol.asyncIterator]() {
+      for (const chunk of payload) yield chunk
+    },
+  }
+}
+
+function invoke(suffix, options = {}) {
+  const { method, body, headers } = options
+  const route = routes.get(`/plugins/dsh-github-sync${suffix}`)
+  assert.ok(route, `route ${suffix} exists`)
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timed out waiting for ${suffix}`)), 5000)
+    const chunks = []
+    let status = 500
+    let responseHeaders = {}
+    const res = {
+      writeHead(code, values) {
+        status = code
+        responseHeaders = values ?? {}
+      },
+      end(chunk) {
+        clearTimeout(timer)
+        if (chunk !== undefined) chunks.push(Buffer.from(String(chunk)))
+        const text = Buffer.concat(chunks).toString('utf8')
+        let json = undefined
+        if (text !== '') {
+          try {
+            json = JSON.parse(text)
+          } catch {
+            // Keep the raw text for assertions.
+          }
+        }
+        resolve({ status, headers: responseHeaders, text, json })
+      },
+    }
+    route.handler(makeRequest(method ?? 'POST', body, headers), res)
+  })
+}
+
+const results = []
+async function check(name, fn) {
+  try {
+    await fn()
+    results.push({ name, ok: true })
+    console.log(`  ✓ ${name}`)
+  } catch (error) {
+    results.push({ name, ok: false, error })
+    console.log(`  ✗ ${name}\n      ${error?.stack ?? error}`)
+  }
+}
+
+await check('registers the complete route table and the sync_station tool', async () => {
+  assert.equal(routes.size, 15)
+  assert.ok(routes.has('/plugins/dsh-github-sync/status'))
+  assert.ok(routes.has('/plugins/dsh-github-sync/token'))
+  assert.ok(routes.has('/plugins/dsh-github-sync/create-repo'))
+  assert.equal(tool.name, 'sync_station')
+  assert.deepEqual(tool.parameters.required, ['action'])
+})
+
+await check('starts without a repository or a credential', async () => {
+  const response = await invoke('/status', { method: 'GET' })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.ok, true)
+  assert.equal(response.json.remote.exists, null)
+  assert.equal(response.json.credential.present, false)
+  assert.equal(response.json.preferences.repo, '')
+  assert.equal(response.json.preferences.schedule.timeZone, null)
+})
+
+await check('normalizes a copied GitHub URL and persists switches', async () => {
+  const response = await invoke('/preferences', {
+    body: {
+      preferences: {
+        repo: 'https://github.com/alice/vault.git/',
+        branch: 'main',
+        sections: { sessions: true, workspaces: true },
+        schedule: { enabled: false, kind: 'daily', dailyTime: '02:00', timeZone: '' },
+      },
+    },
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.preferences.repo, 'alice/vault')
+  assert.equal(response.json.preferences.sections.sessions, true)
+  assert.equal(response.json.preferences.sections.credentials, false)
+  assert.equal(response.json.preferences.schedule.timeZone, null)
+})
+
+await check('rejects invalid schedule values and unknown sections', async () => {
+  const badTime = await invoke('/preferences', {
+    body: { preferences: { schedule: { dailyTime: '25:00' } } },
+  })
+  assert.equal(badTime.status, 400)
+  assert.match(badTime.json.error, /HH:mm/)
+  const badSection = await invoke('/preferences', {
+    body: { preferences: { sections: { notASection: true } } },
+  })
+  assert.equal(badSection.status, 400)
+  assert.match(badSection.json.error, /Unknown sync section/)
+})
+
+await check('refuses remote operations before any token exists', async () => {
+  const plan = await invoke('/plan', { body: {} })
+  assert.equal(plan.status, 400)
+  assert.match(plan.json.error, /No GitHub token was found/)
+  assert.equal(plan.json.code, 'no-github-token')
+})
+
+await check('accepts and stores a pasted PAT after validating it with GitHub', async () => {
+  const token = 'github_pat_test_only_value'
+  const response = await invoke('/token', { body: { token } })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.ok, true)
+  assert.equal(response.json.account.login, 'alice')
+  assert.equal(response.json.account.tokenKind, 'fine-grained-pat')
+  assert.equal(response.json.github.authKind, 'token')
+  assert.equal(credentials.get('GITHUB_TOKEN'), token)
+  assert.ok(!response.text.includes(token), 'the token is never echoed back')
+})
+
+await check('reports the repository as connected once a token can read it', async () => {
+  const response = await invoke('/status', { method: 'GET' })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.remote.exists, true)
+  assert.equal(response.json.remote.private, true)
+  assert.equal(response.json.remote.manifest, null)
+  assert.equal(response.json.credential.present, true)
+  assert.equal(response.json.credential.source, 'credential:GITHUB_TOKEN')
+})
+
+await check('tool status returns lossless JSON and a readable summary', async () => {
+  const value = await tool.execute({ action: 'status' })
+  assert.equal(value.ok, true)
+  assert.match(value.summary, /Local sessions:/)
+  assert.match(value.summary, /Repository: connected/)
+  assert.deepEqual(JSON.parse(JSON.stringify(value)), value)
+})
+
+await check('a private repository can be previewed even when the branch is empty', async () => {
+  const response = await invoke('/plan', { body: {} })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.ok, true)
+  assert.equal(response.json.plan.counts.conflicts, 0)
+})
+
+await check('public repositories are reported but never written to', async () => {
+  state.privateRepository = false
+  const plan = await invoke('/plan', { body: {} })
+  assert.equal(plan.status, 400)
+  assert.match(plan.json.error, /only writes to private repositories/)
+  await assert.rejects(
+    tool.execute({ action: 'plan' }),
+    /only writes to private repositories/,
+  )
+  const status = await invoke('/status', { method: 'GET' })
+  assert.equal(status.status, 200)
+  assert.equal(status.json.remote.private, false)
+  state.privateRepository = true
+})
+
+await check('creating an existing private repository does not write anything', async () => {
+  const response = await invoke('/create-repo', { body: {} })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.result.created, false)
+  assert.equal(response.json.result.seeded, false)
+})
+
+await check('schedule changes made through the tool stay JSON-safe', async () => {
+  const value = await tool.execute({
+    action: 'schedule',
+    enabled: true,
+    kind: 'daily',
+    dailyTime: '03:30',
+    timeZone: 'Asia/Tehran',
+    mode: 'push',
+  })
+  assert.equal(value.ok, true)
+  assert.equal(value.schedule.enabled, true)
+  assert.equal(value.schedule.dailyTime, '03:30')
+  assert.equal(value.schedule.timeZone, 'Asia/Tehran')
+  assert.deepEqual(JSON.parse(JSON.stringify(value)), value)
+})
+
+await check('workspace path rules are validated and persisted', async () => {
+  const saved = await invoke('/preferences', {
+    body: { preferences: { workspacePathRules: [{ from: 'C:/Users/Alice/Projects', to: 'D:/Work' }] } },
+  })
+  assert.equal(saved.status, 200)
+  assert.deepEqual(saved.json.preferences.workspacePathRules, [
+    { from: 'C:/Users/Alice/Projects', to: 'D:/Work', manual: true },
+  ])
+  const rejected = await invoke('/preferences', {
+    body: { preferences: { workspacePathRules: [{ from: '', to: 'D:/Work' }] } },
+  })
+  assert.equal(rejected.status, 400)
+  assert.match(rejected.json.error, /non-empty from and to/)
+})
+
+await check('every browser route delegates admission to the WebServer required policy', async () => {
+  assert.ok(routes.size > 0)
+  for (const [routePath, route] of routes) {
+    assert.equal(route.auth, 'required', `${routePath} must require an admitted Peer`)
+  }
+})
+
+await check('removing the saved token clears the DSH credential', async () => {
+  const response = await invoke('/login/signout', { body: {} })
+  assert.equal(response.status, 200)
+  assert.equal(credentials.has('GITHUB_TOKEN'), false)
+  const status = await invoke('/status', { method: 'GET' })
+  assert.equal(status.json.credential.present, false)
+})
+
+await check('backups are listed without their metadata sidecars', async () => {
+  const response = await invoke('/backups', { method: 'GET' })
+  assert.equal(response.status, 200)
+  assert.equal(response.json.ok, true)
+  assert.ok(Array.isArray(response.json.backups))
+})
+
+for (const cleanup of cleanups.reverse()) {
+  try {
+    cleanup()
+  } catch {
+    // Best-effort cleanup for a throwaway test home.
+  }
+}
+
+await check('route registrations are disposed for a clean plugin reload', async () => {
+  assert.deepEqual([...routes.keys()], [], 'the plugin leaves no route behind after unload')
+})
+
+await rm(home, { recursive: true, force: true })
+for (const [key, value] of Object.entries(savedEnv)) {
+  if (value === undefined) delete process.env[key]
+  else process.env[key] = value
+}
+
+const failed = results.filter((entry) => entry.ok === false)
+console.log(`\n${results.length - failed.length}/${results.length} host checks passed`)
+if (failed.length > 0) process.exitCode = 1

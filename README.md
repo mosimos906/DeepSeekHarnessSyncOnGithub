@@ -1,0 +1,231 @@
+# GitHub Sync for DeepSeek Harness
+
+**English** | [فارسی](README.fa.md)
+
+GitHub Sync is a DeepSeek Harness (DSH) plugin that adds a **GitHub sync** entry to the left sidebar. It pushes your sessions, workspaces, agent presets and plugin inventory to a private GitHub repository, and pulls them on another DSH installation while mapping workspace paths to that machine. Project source files are never synced.
+
+The full private-repository access guides are available in both languages:
+
+- [English guide](docs/GITHUB-ACCESS.md)
+- [راهنمای فارسی](docs/GITHUB-ACCESS.fa.md)
+
+This package is derived from the MIT-licensed `dsh-sync-station` project and adds a left-sidebar panel, an in-app personal-access-token flow, a Persian language pack, private-repository enforcement, automatic cross-device workspace path mapping and fixes for Windows backup paths and GitHub option merging. See [Credits and license](#credits-and-license).
+
+## Features
+
+- **Left sidebar entry** — open **GitHub sync** from the left sidebar, or from **Settings → GitHub sync**. The sidebar label follows the selected language.
+- **Two installations** — one plugin and one private repository connect two DSH installations on one PC or on two separate devices.
+- **Automatic workspace path mapping** — workspace ids are aligned and paths are mapped from existing local workspaces, matching title and folder name, learned path prefixes or your home directory. A path that cannot be inferred is skipped, never pointed at the other PC.
+- **Project files stay outside the sync** — source files, `.git`, builds and IDE metadata never travel. Keep using your normal Git/IDE workflow (for example Visual Studio with an internal GitHub server).
+- **Private repository only** — the Host checks that the target repository is private and refuses plan, push and pull operations on a public repository.
+- **Two ways to grant access in the panel** — paste a fine-grained or classic personal access token, or sign in through an OAuth App device flow. The panel also discovers `GITHUB_TOKEN`/`GH_TOKEN` and a `gh auth login` on the machine.
+- **Create the repository** — when the configured repository does not exist, the panel can create it as private and seed the first commit.
+- **Safe pulls** — replaced files are backed up first, and a session that is currently running on this device is staged instead of overwritten.
+- **Session history is append-only aware** — a longer log wins automatically; genuinely divergent logs require an explicit local/repository choice.
+- **Background sync** — pull on start, a daily or interval schedule, and an optional (advanced) push at turn end. Scheduled runs skip while a session is running.
+- **English and Persian interface** — the panel and the guides are available in both languages.
+
+## Requirements
+
+- DeepSeek Harness `0.3.0-rc.2` or a later `0.3.x` release (declared through `engines.dsh`).
+- A GitHub.com account and a private repository. GitHub Enterprise Server is not supported; the API host is fixed to `api.github.com`.
+- A fresh repository for this build (vault format 2). A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
+- Network access from the machine running DSH to GitHub.
+- A personal access token, an OAuth App, the GitHub CLI, or a DSH-stored token. The plugin itself ships no embedded token or OAuth App.
+
+## Install from GitHub
+
+The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub).
+
+1. Open **Plugins** in DSH.
+2. Choose **Add plugin**.
+3. Enter one of these Git addresses and choose **Install**:
+   - `github:mosimos906/DeepSeekHarnessSyncOnGithub`
+   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub`
+4. Make sure the **GitHub sync** bundle and row are enabled.
+5. Open **GitHub sync** in the left sidebar. If it is not visible yet, reload the window once after installation.
+
+The package uses the normal DSH bundle manifest (`dsh.bundle.patch`). DSH reads it from the repository root, checks `engines.dsh`, and adds it to the current profile; no build step is involved. On a second device, install the same Git address.
+
+### Install from a local checkout
+
+For development, install this directory as a local plugin bundle:
+
+1. Open **Plugins** in DSH.
+2. Choose **Add plugin** and select this package directory, or install the directory with your DSH plugin installation command.
+3. Make sure the **GitHub sync** plugin row is enabled.
+4. Open **GitHub sync** in the left sidebar. If the entry is not visible yet, reload the window once after installation.
+
+## First sync
+
+1. Open **GitHub sync** in the left sidebar.
+2. Under **GitHub account**, grant access to a private repository. The recommended way is a fine-grained personal access token with **Contents: read and write**; add **Repository creation: read and write** only if you want the panel to create the repository for you. Paste it and choose **Save token**. The token is validated with GitHub before it is stored.
+3. Enter the repository as `owner/name` under **Private repository** and choose **Save**. If the repository does not exist and the token is allowed to create it, choose **Create private repository**.
+4. Choose **Preview session changes**, then **Push to GitHub**.
+5. On the second installation, install the plugin from the same Git address, grant access to the same repository, and enter the same `owner/name`. Before that device's first pull, have a local DSH workspace for each local project checkout you want mapped, or add path rules in the panel. Then choose **Pull from GitHub**.
+
+If you need the complete list of access methods, permission details, organization rules and troubleshooting, read the [English access guide](docs/GITHUB-ACCESS.md) or the [Persian access guide](docs/GITHUB-ACCESS.fa.md).
+
+## Two installations on one PC, or two separate devices
+
+The plugin reads the DSH home from `DSH_HOME` and the profile name from `DSH_PROFILE`. Sessions and the workspace registry are global to one DSH home.
+
+- **Two separate devices:** install the plugin on both, give each its own token (recommended), point both at the same private repository, and pull on the second device. The default **Pull when DSH starts** option makes later starts align automatically.
+- **Two instances on one PC:** each instance must use its own DSH home (`DSH_HOME`) or a separate OS user if it is meant to have its own data. If two instances share one DSH home, they already read the same session and workspace files; syncing between them is redundant and a second instance writing those files concurrently is not a supported sync pattern.
+- Use one branch per vault. Do not run a push on two devices at the same instant. The engine handles append-only session drift; workspaces are merged by id, and other non-session files are compared as whole documents.
+- A second device's copy must pull before it pushes for the first time. Pull installs missing sessions, aligns workspace ids and writes the mapped workspace registry. A push that would create a duplicate workspace is refused with a request to pull first.
+- On a device that already has DSH workspaces for the same projects but under different paths, the pull maps them by shared sessions, path, or title and folder name. Read [How workspace paths map across machines](#how-workspace-paths-map-across-machines) before the first pull.
+
+## How workspace paths map across machines
+
+The plugin treats **workspace ids as the stable identity** and maps the absolute project directory for each machine. It never copies source files, `.git`, build output or IDE metadata. Cloning, checking out and updating projects (Visual Studio, an internal Git server, and so on) stays your normal workflow. The sync covers only DSH state: session logs, the workspace registry, presets and the plugin inventory.
+
+When a workspace is pulled on the second device, its local directory is chosen in this order:
+
+1. **Same workspace id** — if this device already has a workspace with that id, its current path is kept.
+2. **Likely local counterpart** — a local workspace with a different id is matched by overlapping session ids, an identical path, or the same title and folder name. A title-only or folder-only coincidence is left unpaired, so the workspace falls through to the prefix, home-directory and existing-path rules below. The local id is renamed to the repository's id so both devices converge; the local path is kept.
+3. **Prefix rule** — a remote-to-local path-prefix rule is used. Manual rules added in the panel take priority. A rule is also learned from every matched pair: one match between `C:/Work/AI/Project` and `D:/Projects/AI/Project` lets other workspaces under the first root map into the second. The longest matching prefix wins.
+4. **Home directory** — if the remote path is under a known home prefix (`C:\Users\<name>`, `/home/<name>` or `/Users/<name>`) and the same relative folder exists under this device's home directory, that folder is used.
+5. **Same path** — if the remote path itself exists on this device, it is used.
+6. **Unresolved** — the workspace and its sessions are skipped for this pull, and the panel names the workspace. Create a local DSH workspace for the project (same title and folder name), or add a prefix rule, then pull again. The plugin never points a pulled workspace at the other machine's path.
+
+Manual prefix rules are edited under **Workspace path mapping** in the panel. They are stored only in this device's profile and are never uploaded. Mapping requires **Workspaces** to be enabled whenever **Sessions** are being synced; the panel shows a warning for the unsupported combination, and the Host refuses it.
+
+Only sessions whose `cwd` is inside a synchronized workspace get a portable vault cwd (`dsh-workspace://<workspace-id>[/relative]`). On pull the plugin resolves that to the local workspace directory and installs the session under the directory key for that path. Sessions outside every workspace travel with their original path. A saved working-directory change inside a session (a `workspace-root/change` event) is not path-rewritten; when that old directory is missing on the new device, DSH falls back to the session's original project, which is mapped.
+
+The workspace registry is a DSH domain file loaded at startup. A workspace id alignment or addition written by a pull becomes visible after DSH restarts; the panel appends a restart reminder when it updates the registry. A device with a local workspace that looks like a repository workspace but has a different id is refused on push and told to pull first.
+
+The vault uses format version 2. This build refuses repositories written in the older format 1 rather than misread their paths. Use a fresh private repository.
+
+## What travels
+
+| Section | Default | What is transferred |
+| --- | --- | --- |
+| Sessions and message history | On | DSH session logs, grouped by session id; sessions inside a workspace carry a portable workspace-relative `cwd` and are stored under the canonical workspace project key |
+| Workspaces, order, archive and pins | On | Workspace records and their session memberships, merged by workspace id; local paths are kept, remote-only paths are mapped, source files are not included |
+| Agent presets | On | Files under `~/.dsh/.agent-presets` |
+| Plugin inventory | On | The profile `package.json` and `cordis.patch.yml`; plugin packages and project source files are not transferred |
+| Custom prompt | Off | User-level `prompt-inject.md` |
+| API credentials | Off | `.credentials.yaml`, AES-256-GCM encrypted before upload; a passphrase is required and never stored |
+| Attachments | Off | Files under `attachments/`; usually large |
+
+The plugin inventory is a list of dependencies and bundle choices, not plugin code. After a pull that introduces a plugin package on another device, install that package there with DSH's normal plugin installation flow. Machine-specific `link:` and `file:` dependencies are deliberately omitted from the portable manifest, and a pull merges the profile manifest instead of replacing local entries.
+
+## How sync behaves
+
+- **Push is idempotent.** Files whose content matches the repository's Git blobs are skipped; a second push with no changes does not create a commit.
+- **Large writes can be throttled.** GitHub sometimes rejects a large blob upload with `401 Bad credentials` even though the same token can still read the account and repository. The plugin rechecks read access and retries the blob with increasing delays instead of treating your valid token as revoked; the push keeps the current token and may take longer. If the retry budget runs out, wait and push again.
+- **Pull backs up before replacing.** The previous file is copied under `~/.dsh/storages/sync-station/backups/` with a sidecar recording its original absolute path. The panel can list backups and restore them.
+- **A running session is staged.** If a pull would replace a session that this DSH process still has open, the incoming log is written to `~/.dsh/storages/sync-station/incoming/<session-id>/` and reported as staged. Close the session and pull again to install it.
+- **Divergent sessions pause the flow.** Append-only logs are compared by lines. The longer prefix wins automatically; when both sides have events the other lacks, the panel shows both copies and offers **Keep local** or **Use repository**. A plain pull skips a divergent session rather than overwriting it.
+- **Workspace records merge by id.** A known workspace keeps this device's local path. New workspace ids are added, session membership and archive/pin state are merged, and a non-session push keeps another device's workspace records instead of deleting them. A local workspace that likely duplicates a repository workspace is refused on push until the device pulls.
+- **Workspace path mapping is automatic where it can be inferred.** Shared sessions, matching title and folder, a path prefix learned from a matched pair, or a matching home-directory relative path map a workspace. Manual prefix rules in the panel cover the rest. An unmappable workspace and its sessions are skipped with a warning, not given the other machine's path.
+- **Portable session paths.** Sessions inside a workspace use a workspace-relative cwd in the vault and a canonical vault directory. This keeps their content identical across machines, so pushing an unchanged vault after a pull creates no new commit.
+- **Workspace registry changes need a DSH restart.** The pulled registry file is merged, but DSH loads the workspace domain at startup. The panel reports when a restart is needed.
+- **Private repositories are enforced.** A public repository is shown as **Public** and no preview, push or pull is allowed against it. Change its visibility on GitHub first.
+- **Preview is session-focused.** **Preview session changes** compares session history and workspace mapping. Presets, plugins and other profile files are verified by the push or pull itself.
+- **Read-only tokens are visible.** A token that can read the repository but not write to it is shown as **Read-only** and Push is disabled. Use a token with Contents read and write.
+- **Credentials are off by default.** Enabling API-credential sync requires a passphrase of at least eight characters. It must be entered for each credential-bearing push or pull. Losing the passphrase makes that encrypted document unrecoverable.
+
+## Access methods
+
+The panel accepts a personal access token directly and stores it through DSH's credential service. It can also begin an OAuth device-flow sign-in with an OAuth App you created. Independently, the Host resolves a token from, in order:
+
+1. an explicit `token` value in this plugin's row configuration (advanced; not exposed by the panel),
+2. the DSH credential store entry `GITHUB_TOKEN` (the panel stores here),
+3. the environment variable `GITHUB_TOKEN`,
+4. the DSH credential store entry `GH_TOKEN` (only if you configured it yourself),
+5. the environment variable `GH_TOKEN`,
+6. `gh auth token` from a GitHub CLI login.
+
+See the access guide for all supported ways to obtain each kind of credential and for the permissions each method needs. Do not put a token in the plugin's row configuration unless you understand that the plugin inventory section would copy that plaintext configuration to the repository.
+
+## Security notes
+
+- The browser panel's HTTP routes are registered with WebServer `auth: 'required'`. DSH Connection/Token admits the page's Peer and applies the Host/Origin checks; no route is anonymous.
+- Use a private repository with the smallest possible access. Anyone who can read the repository can read your sessions and workspace data.
+- Prefer a fine-grained personal access token limited to the vault repository. A classic `repo` token and an OAuth token with `repo` scope can access every private repository your account can reach.
+- The pasted token is validated with GitHub, stored through DSH's credential service, and never returned to the browser or written into the synced preferences. If you enable the optional **API credentials** section, the credentials document (which can include `GITHUB_TOKEN`) is encrypted with your passphrase before upload; ordinary session and workspace files never contain the token.
+- Sessions can contain secrets you typed, tool output, file paths and other sensitive material. A private repository is not a secret store: collaborators, CI, compromised tokens and a misconfigured visibility setting can expose it.
+- Credentials are encrypted locally only when you explicitly enable that section. The passphrase is used for the operation and is not persisted. The passphrase cannot be recovered.
+- The panel has **Remove saved token** for a token stored in this profile. Removing it does not revoke any `GITHUB_TOKEN`/`GH_TOKEN` variable, GitHub CLI login or OAuth App authorization; revoke those in their own settings.
+- If a token or repository is exposed, remove/rotate the token, make the repository private, and review GitHub's audit and security logs.
+
+## Agent tool
+
+The same operations are exposed to the agent as the `sync_station` tool:
+
+```text
+sync_station { action: "status" | "plan" | "push" | "pull" | "resolve" | "schedule",
+               choice?: "local" | "remote", sessionId?, passphrase?,
+               enabled?, kind?: "interval" | "daily",
+               intervalMinutes?, dailyTime?: "HH:mm", timeZone?, mode?: "push" | "pull" }
+```
+
+The tool uses the same Host service as the panel, including the private-repository guard and workspace path mapping. It cannot set or replace credentials; granting access is a user action in the panel. `action=status` shows local and repository state, `action=plan` previews session changes and workspace mapping without writing, `action=push`/`pull` perform the transfer, `action=resolve` resolves one divergent session, and `action=schedule` configures background sync. Local path rules are read from the same preferences document the panel writes.
+
+## Language
+
+English is the fallback language. The panel registers Persian (`فارسی`) as a selectable DSH language with English as its fallback, and its own copy is translated into both languages. Pick **English** or **فارسی** in the panel, or choose Persian in **Settings → General → Language**. Switching the DSH language to Persian from this plugin translates this plugin's UI; DSH's built-in UI falls back to English because this package does not ship translations for built-in DSH namespaces.
+
+## Repository layout
+
+```text
+dsh-github-sync/
+├── index.js              Host: routes, sync tool, startup pull and timer
+├── client.js             Browser: left-sidebar panel and Settings section
+├── lib/
+│   ├── paths.js          DSH home/profile layout and session directory encoding
+│   ├── session-log.js    multi-frame Zstandard session log reader
+│   ├── session-map.js    portable workspace-relative session cwd rewriting
+│   ├── workspace-map.js  workspace matching, id alignment and path rules
+│   ├── vault.js          vault layout, collection and credential encryption
+│   ├── github.js         Git Data API client and private-repository creation
+│   ├── github-login.js   OAuth device flow and token verification
+│   ├── schedule-next.js  local wall-clock scheduling and DST handling
+│   ├── engine.js         plan, push, pull, resolve, backups and preferences
+│   └── util.js           hashing, atomic writes and directory walking
+├── cordis.patch.yml
+├── locale/{en,fa}.json
+├── icon.svg
+├── docs/GITHUB-ACCESS.md
+├── docs/GITHUB-ACCESS.fa.md
+├── README.md
+├── README.fa.md
+└── test/{drive,host,mapping}.mjs
+```
+
+## Development and tests
+
+The test suite is offline. It uses a throwaway DSH home, an in-process fake Git Data API, and a fake GitHub REST API; it never contacts GitHub and never uses a real token.
+
+```bash
+node test/drive.mjs
+node test/github-retry.mjs
+node test/host.mjs
+node test/mapping.mjs
+```
+
+`drive.mjs` exercises the original engine: multi-frame session logs, prefix classification, push/pull, staging, backups, conflict resolution (including a vault index update that makes the chosen copy visible to another device), a plain pull that leaves divergent history untouched, rejection of traversal paths from the repository, profile merging, credential encryption, preferences, scheduling and lossless JSON. `github-retry.mjs` covers GitHub's misleading 401 when it throttles a large blob write: the same token still reads, the blob is retried, and a real credential failure is not. `host.mjs` exercises the real Host plugin and its route/tool surface, including PAT storage, private-repository refusal and the WebServer required-auth policy on every browser route. `mapping.mjs` runs two homes with different project roots through the real host-path mapping: workspace id alignment, learned prefix rules, home-directory mapping, portable session cwds, an ungrouped session that keeps its original relative path, a mapped conflict resolution, a byte-identical no-op push after pull, an append that travels back, and the refusal of an old vault format.
+
+## Known limits
+
+- Only `session.v3` and `session.v4` log names are recognized. The current DSH release writes `session.v4.jsonl.zstd`.
+- GitHub's API limits a single blob to 95 MB; a push containing a larger file fails with an explicit error. Repository size limits also apply.
+- Workspace records merge by id and session membership, not field by field inside a workspace record. Existing local paths are preserved; a manual path rule applies only to a remote workspace that has no matching local workspace. Remapping an already-imported workspace after changing its local path is not automatic.
+- Workspace order follows this device's existing order. A changed workspace id is renamed locally on pull, but a device with matching local ids must pull before it pushes.
+- A session log that diverged on two devices is not three-way merged; choose one copy.
+- Sessions outside every workspace keep their original absolute cwd. Their project history still travels, but no workspace path mapping applies to them.
+- Changing a session's working directory inside a session is not remapped by this version; when the old directory is missing on another device, DSH falls back to the mapped original project.
+- A workspace registry update, including an id alignment or an added workspace, becomes visible only after DSH restarts. Pulled session logs are installed on disk immediately.
+- The vault format changed to version 2. Repositories written by the upstream format-1 layout are refused rather than migrated.
+- The built-in OAuth device-flow sign-in does not implement refresh-token rotation. If an OAuth App issues expiring user tokens, sign in again when GitHub reports the token as expired; for unattended scheduled sync, prefer a personal access token or `gh` login.
+- Automatic startup, scheduled and turn-end runs cannot prompt for the credential passphrase, so API-credential sync is an interactive panel operation.
+- The plugin does not install pulled plugin packages. It only syncs the profile's inventory and configuration.
+- GitHub Enterprise Server, SSH deploy keys and Git Credential Manager are not used by this plugin.
+
+## Credits and license
+
+This project is a modified fork of [`chenlie84/dsh-sync-station`](https://github.com/chenlie84/dsh-sync-station), which is MIT licensed. The original copyright and license text are retained in [LICENSE](LICENSE). The fork adds the left-sidebar and Settings surfaces, direct personal-access-token entry, private-repository enforcement, Persian UI, automatic cross-device workspace path mapping, portable session cwds, Windows-safe backup file names, correct GitHub preference merging, the `backups` GET route fix, conflict-safe pull behavior and additional tests and documentation.
+
+MIT — see [LICENSE](LICENSE).

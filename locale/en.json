@@ -1,0 +1,9 @@
+{
+  "meta": {
+    "title": "GitHub sync",
+    "description": "Adds a GitHub sync entry to the left sidebar for syncing sessions, workspaces, agent presets and the plugin inventory through a private GitHub repository. Across PCs, workspace ids are aligned and paths are mapped automatically from existing local workspaces, matching title and folder name, learned path prefixes or your home directory; project source files are never synced. Open the sidebar entry, paste a fine-grained or classic personal access token (or sign in with an OAuth App you own), enter owner/name, then preview and push. The repository must be private. Unchanged files are skipped, replaced files are backed up, and running sessions are staged. Disabling it removes the sidebar entry and stops background sync; data already on disk stays. Guides: docs/GITHUB-ACCESS.md and docs/GITHUB-ACCESS.fa.md."
+  },
+  "nav": {
+    "label": "GitHub sync"
+  }
+}
