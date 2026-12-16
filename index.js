@@ -743,9 +743,15 @@ export function apply(ctx, config = {}) {
         passphrase,
       }))
       await preferences.save({ lastSyncAt: new Date().toISOString(), lastCommit: result.commit ?? null, lastDirection: 'push' })
+      const warningNote = (result.warnings?.length ?? 0) > 0
+        ? `; ${result.warnings.length} file warning(s): ${result.warnings.slice(0, 3).join(' | ')}`
+        : ''
+      const chunkNote = (result.chunkedFiles ?? 0) > 0
+        ? `; ${result.chunkedFiles} large file(s) stored as ${result.chunkCount} chunks`
+        : ''
       return {
         ok: true,
-        summary: `Pushed: wrote ${result.written?.length ?? 0} files, skipped ${result.skipped?.length ?? 0} unchanged files, commit ${result.commit ?? '—'}`,
+        summary: `Pushed: wrote ${result.writtenLogical?.length ?? result.written?.length ?? 0} files, skipped ${result.skippedLogical?.length ?? result.skipped?.length ?? 0} unchanged files, commit ${result.commit ?? '—'}${chunkNote}${warningNote}`,
         result,
       }
     }
@@ -769,9 +775,12 @@ export function apply(ctx, config = {}) {
         ? ''
         : `; ${unresolved.length} workspace(s) need a local path mapping (${unresolved.slice(0, 3).map((entry) => entry.title || entry.remotePath).join(', ')})`
       const restartNote = result.restartRequired === true ? '; restart DSH to apply workspace registry changes' : ''
+      const failedNote = result.failed.length > 0
+        ? `; first failures: ${result.failed.slice(0, 3).map((item) => `${item.path ?? item.id ?? 'file'}: ${item.reason ?? 'failed'}`).join(' | ')}`
+        : ''
       return {
         ok: true,
-        summary: `Pulled: installed ${result.installed.length} files, staged ${result.staged.length} running sessions, skipped ${result.skipped.length}, failed ${result.failed.length}${mappingNote}${restartNote}`,
+        summary: `Pulled: installed ${result.installed.length} files, staged ${result.staged.length} running sessions, skipped ${result.skipped.length}, failed ${result.failed.length}${mappingNote}${restartNote}${failedNote}`,
         result,
       }
     }
@@ -899,7 +908,7 @@ export function apply(ctx, config = {}) {
             workspacePathRules: stored.workspacePathRules,
           }))
           await preferences.save({ lastSyncAt: new Date().toISOString(), lastDirection: 'pull' })
-          logger(`Startup pull finished: installed ${result.installed.length}, staged ${result.staged.length}`)
+          logger(`Startup pull finished: installed ${result.installed.length}, staged ${result.staged.length}, failed ${result.failed.length}`)
         } catch (error) {
           logger(`Startup pull skipped: ${error?.message ?? error}`)
         }
@@ -945,7 +954,7 @@ export function apply(ctx, config = {}) {
           workspacePathRules: stored.workspacePathRules,
         }))
         await preferences.save({ lastSyncAt: new Date().toISOString(), lastDirection: 'pull' })
-        logger(`Scheduled pull finished: installed ${pulled.installed.length}, staged ${pulled.staged.length}`)
+        logger(`Scheduled pull finished: installed ${pulled.installed.length}, staged ${pulled.staged.length}, failed ${pulled.failed.length}`)
         return pulled
       }
       const result = await pushNow({
@@ -958,10 +967,19 @@ export function apply(ctx, config = {}) {
       })
       if (result.noChanges === true) {
         await preferences.save({ lastSyncAt: new Date().toISOString(), lastDirection: 'push' })
+        if ((result.warnings?.length ?? 0) > 0) {
+          logger(`${trigger === 'timer' ? 'Scheduled' : 'Turn-end'} auto-push warnings: ${result.warnings.slice(0, 5).join(' | ')}`)
+        }
         return result
       }
       await preferences.save({ lastSyncAt: new Date().toISOString(), lastCommit: result.commit ?? null, lastDirection: 'push' })
-      logger(`${trigger === 'timer' ? 'Scheduled' : 'Turn-end'} auto-push: wrote ${result.written?.length ?? 0} files`)
+      const warningNote = (result.warnings?.length ?? 0) > 0
+        ? `; ${result.warnings.length} file warning(s): ${result.warnings.slice(0, 5).join(' | ')}`
+        : ''
+      const chunkNote = (result.chunkedFiles ?? 0) > 0
+        ? `; ${result.chunkedFiles} large file(s) in ${result.chunkCount} chunks`
+        : ''
+      logger(`${trigger === 'timer' ? 'Scheduled' : 'Turn-end'} auto-push: wrote ${result.writtenLogical?.length ?? result.written?.length ?? 0} files${chunkNote}${warningNote}`)
       return result
     } catch (error) {
       logger(`${trigger === 'timer' ? 'Scheduled' : 'Turn-end'} auto-sync skipped: ${error?.message ?? error}`)

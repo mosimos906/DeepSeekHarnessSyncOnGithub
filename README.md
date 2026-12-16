@@ -22,6 +22,7 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 - **Create the repository** — when the configured repository does not exist, the panel can create it as private and seed the first commit.
 - **Safe pulls** — replaced files are backed up first, and a session that is currently running on this device is staged instead of overwritten.
 - **Session history is append-only aware** — a longer log wins automatically; genuinely divergent logs require an explicit local/repository choice.
+- **Large files are chunked** — files above 8 MiB are split into 8 MiB blobs under `.dsh-sync/chunks/` and reassembled with SHA-256 verification on pull. This removes the old 24 MiB skip and greatly reduces the chance of GitHub's misleading 400/401 throttling of large blob writes.
 - **Background sync** — pull on start, a daily or interval schedule, and an optional (advanced) push at turn end. Scheduled runs skip while a session is running.
 - **English and Persian interface** — the panel and the guides are available in both languages.
 
@@ -29,7 +30,7 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 
 - DeepSeek Harness `0.3.0-rc.2` or a later `0.3.x` release (declared through `engines.dsh`).
 - A GitHub.com account and a private repository. GitHub Enterprise Server is not supported; the API host is fixed to `api.github.com`.
-- A fresh repository for this build (vault format 2). A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
+- A private repository for this build. The plugin reads vault formats 2 and 3; format 3 is written as soon as a file needs chunking. Update **every** device to plugin 1.1.0 or later before the first large-file push. A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
 - Network access from the machine running DSH to GitHub.
 - Git on the PATH of the environment that runs DSH when installing from the Git repository (Option B). The release tarball (Option A) does not need Git.
 - A personal access token, an OAuth App, the GitHub CLI, or a DSH-stored token. The plugin itself ships no embedded token or OAuth App.
@@ -43,11 +44,11 @@ The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://gith
 1. Open **Plugins** in DSH.
 2. Choose **Add plugin**.
 3. Enter this release asset URL and choose **Install**:
-   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.1/dsh-github-sync-1.0.1.tgz`
+   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.1.0/dsh-github-sync-1.1.0.tgz`
 4. Make sure the **GitHub sync** bundle and row are enabled.
 5. Open **GitHub sync** in the left sidebar. If it is not visible yet, reload the window once after installation.
 
-The release tarball is a packaged snapshot of version 1.0.1. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option or install a newer release tarball.
+The release tarball is a packaged snapshot of version 1.1.0. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option or install a newer release tarball.
 
 ### Option B — Git repository (requires Git)
 
@@ -74,7 +75,7 @@ If the `dsh` command is on PATH, install the bundle into a profile with one of t
 dsh plugin --profile <profile> add github:mosimos906/DeepSeekHarnessSyncOnGithub
 
 # Release tarball install (no Git required)
-dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.0.1/dsh-github-sync-1.0.1.tgz
+dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.1.0/dsh-github-sync-1.1.0.tgz
 
 # Remove the plugin and its bundle layer
 dsh plugin --profile <profile> remove dsh-github-sync
@@ -146,7 +147,7 @@ Only sessions whose `cwd` is inside a synchronized workspace get a portable vaul
 
 The workspace registry is a DSH domain file loaded at startup. A workspace id alignment or addition written by a pull becomes visible after DSH restarts; the panel appends a restart reminder when it updates the registry. A device with a local workspace that looks like a repository workspace but has a different id is refused on push and told to pull first.
 
-The vault uses format version 2. This build refuses repositories written in the older format 1 rather than misread their paths. Use a fresh private repository.
+The vault uses format version 3 once a file is chunked, and format version 2 otherwise. This build reads both and refuses repositories written in the older format 1 rather than misread their paths. Use a fresh private repository if the repository is still format 1. Because format 3 requires chunk-aware readers, update every device to plugin 1.1.0 or later before the first large-file push.
 
 ## What travels
 
@@ -165,7 +166,8 @@ The plugin inventory is a list of dependencies and bundle choices, not plugin co
 ## How sync behaves
 
 - **Push is idempotent.** Files whose content matches the repository's Git blobs are skipped; a second push with no changes does not create a commit.
-- **Large writes can be throttled.** GitHub sometimes rejects a large blob upload with `401 Bad credentials` even though the same token can still read the account and repository. The plugin rechecks read access and retries the blob with increasing delays instead of treating your valid token as revoked; the push keeps the current token and may take longer. If the retry budget runs out, wait and push again.
+- **Large files travel as chunks.** A file at or below 8 MiB is one Git blob. A larger file becomes a small descriptor at its original vault path plus 8 MiB chunks below `.dsh-sync/chunks/`, and pull reassembles and verifies the whole file before installing it. This keeps every upload far below GitHub's blob ceiling and eliminates the old 24 MiB collection skip.
+- **Large writes are still retried, never silently dropped.** If GitHub rejects a blob with `400`/`401` while the same token can still read the repository, the plugin rechecks read access and retries with increasing delays. If the retry budget runs out, the push aborts with the named file/chunk and no new commit is created. Files skipped during collection (unreadable files, scan limits, missing logs) are listed in the panel warning notice.
 - **Pull backs up before replacing.** The previous file is copied under `~/.dsh/storages/sync-station/backups/` with a sidecar recording its original absolute path. The panel can list backups and restore them.
 - **A running session is staged.** If a pull would replace a session that this DSH process still has open, the incoming log is written to `~/.dsh/storages/sync-station/incoming/<session-id>/` and reported as staged. Close the session and pull again to install it.
 - **Divergent sessions pause the flow.** Append-only logs are compared by lines. The longer prefix wins automatically; when both sides have events the other lacks, the panel shows both copies and offers **Keep local** or **Use repository**. A plain pull skips a divergent session rather than overwriting it.
@@ -231,6 +233,7 @@ dsh-github-sync/
 │   ├── session-map.js    portable workspace-relative session cwd rewriting
 │   ├── workspace-map.js  workspace matching, id alignment and path rules
 │   ├── vault.js          vault layout, collection and credential encryption
+│   ├── chunks.js         chunk descriptors, packing and verified reassembly
 │   ├── github.js         Git Data API client and private-repository creation
 │   ├── github-login.js   OAuth device flow and token verification
 │   ├── schedule-next.js  local wall-clock scheduling and DST handling
@@ -243,7 +246,7 @@ dsh-github-sync/
 ├── docs/GITHUB-ACCESS.fa.md
 ├── README.md
 ├── README.fa.md
-└── test/{drive,host,mapping}.mjs
+└── test/{chunking,drive,host,mapping}.mjs
 ```
 
 ## Development and tests
@@ -252,24 +255,25 @@ The test suite is offline. It uses a throwaway DSH home, an in-process fake Git 
 
 ```bash
 node test/drive.mjs
+node test/chunking.mjs
 node test/github-retry.mjs
 node test/host.mjs
 node test/mapping.mjs
 ```
 
-`drive.mjs` exercises the original engine: multi-frame session logs, prefix classification, push/pull, staging, backups, conflict resolution (including a vault index update that makes the chosen copy visible to another device), a plain pull that leaves divergent history untouched, rejection of traversal paths from the repository, profile merging, credential encryption, preferences, scheduling and lossless JSON. `github-retry.mjs` covers GitHub's misleading 401 when it throttles a large blob write: the same token still reads, the blob is retried, and a real credential failure is not. `host.mjs` exercises the real Host plugin and its route/tool surface, including PAT storage, private-repository refusal and the WebServer required-auth policy on every browser route. `mapping.mjs` runs two homes with different project roots through the real host-path mapping: workspace id alignment, learned prefix rules, home-directory mapping, portable session cwds, an ungrouped session that keeps its original relative path, a mapped conflict resolution, a byte-identical no-op push after pull, an append that travels back, and the refusal of an old vault format.
+`drive.mjs` exercises the original engine: multi-frame session logs, prefix classification, push/pull, staging, backups, conflict resolution (including a vault index update that makes the chosen copy visible to another device), a plain pull that leaves divergent history untouched, rejection of traversal paths from the repository, profile merging, credential encryption, preferences, scheduling and lossless JSON. `chunking.mjs` covers large files above the old 24 MiB cap, descriptor/chunk packing, pull reassembly and integrity checks, no-op reruns, old-chunk cleanup on replace/shrink, a missing-chunk failure that is reported instead of skipped, and chunked session comparison through plan and pull. `github-retry.mjs` covers GitHub's misleading 400/401 when it throttles a large blob write: the same token still reads, the blob is retried, and a real credential failure is not. `host.mjs` exercises the real Host plugin and its route/tool surface, including PAT storage, private-repository refusal and the WebServer required-auth policy on every browser route. `mapping.mjs` runs two homes with different project roots through the real host-path mapping: workspace id alignment, learned prefix rules, home-directory mapping, portable session cwds, an ungrouped session that keeps its original relative path, a mapped conflict resolution, a byte-identical no-op push after pull, an append that travels back, and the refusal of an old vault format.
 
 ## Known limits
 
 - Only `session.v3` and `session.v4` log names are recognized. The current DSH release writes `session.v4.jsonl.zstd`.
-- GitHub's API limits a single blob to 95 MB; a push containing a larger file fails with an explicit error. Repository size limits also apply.
+- Files above 8 MiB are split into 8 MiB chunks, so a single upload stays far below GitHub's per-blob limit. GitHub's repository size limits still apply: chunking does not bypass the repository quota or move data to Git LFS. Very large files are also read into memory while collecting or reassembling.
 - Workspace records merge by id and session membership, not field by field inside a workspace record. Existing local paths are preserved; a manual path rule applies only to a remote workspace that has no matching local workspace. Remapping an already-imported workspace after changing its local path is not automatic.
 - Workspace order follows this device's existing order. A changed workspace id is renamed locally on pull, but a device with matching local ids must pull before it pushes.
 - A session log that diverged on two devices is not three-way merged; choose one copy.
 - Sessions outside every workspace keep their original absolute cwd. Their project history still travels, but no workspace path mapping applies to them.
 - Changing a session's working directory inside a session is not remapped by this version; when the old directory is missing on another device, DSH falls back to the mapped original project.
 - A workspace registry update, including an id alignment or an added workspace, becomes visible only after DSH restarts. Pulled session logs are installed on disk immediately.
-- The vault format changed to version 2. Repositories written by the upstream format-1 layout are refused rather than migrated.
+- The vault format is 3 for repositories with chunked files and 2 otherwise. Repositories written by the upstream format-1 layout are refused rather than migrated. Format 3 requires plugin 1.1.0 or later on every device.
 - The built-in OAuth device-flow sign-in does not implement refresh-token rotation. If an OAuth App issues expiring user tokens, sign in again when GitHub reports the token as expired; for unattended scheduled sync, prefer a personal access token or `gh` login.
 - Automatic startup, scheduled and turn-end runs cannot prompt for the credential passphrase, so API-credential sync is an interactive panel operation.
 - The plugin does not install pulled plugin packages. It only syncs the profile's inventory and configuration.
@@ -277,6 +281,6 @@ node test/mapping.mjs
 
 ## Credits and license
 
-This project is a modified fork of [`chenlie84/dsh-sync-station`](https://github.com/chenlie84/dsh-sync-station), which is MIT licensed. The original copyright and license text are retained in [LICENSE](LICENSE). The fork adds the left-sidebar and Settings surfaces, direct personal-access-token entry, private-repository enforcement, Persian UI, automatic cross-device workspace path mapping, portable session cwds, Windows-safe backup file names, correct GitHub preference merging, the `backups` GET route fix, conflict-safe pull behavior and additional tests and documentation.
+This project is a modified fork of [`chenlie84/dsh-sync-station`](https://github.com/chenlie84/dsh-sync-station), which is MIT licensed. The original copyright and license text are retained in [LICENSE](LICENSE). The fork adds the left-sidebar and Settings surfaces, direct personal-access-token entry, private-repository enforcement, Persian UI, automatic cross-device workspace path mapping, portable session cwds, chunked large-file transport, Windows-safe backup file names, correct GitHub preference merging, the `backups` GET route fix, conflict-safe pull behavior and additional tests and documentation.
 
 MIT — see [LICENSE](LICENSE).

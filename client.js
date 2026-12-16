@@ -235,7 +235,7 @@ window.__ModuleLoader__.load({
       preferencesSaved: 'Saved.',
       previewDone: 'Session comparison complete.',
       previewUnresolved: 'Some repository workspaces need a local path mapping: {names}. A pull will skip them until you create a matching local workspace or add a path rule.',
-      vaultFormatError: 'This repository uses an old vault format that this build cannot read. Use a fresh private repository.',
+      vaultFormatError: 'This repository uses a vault format this build cannot read. Update the GitHub sync plugin on every device; a format-1 repository needs a fresh private repository.',
       mappingNeedsWorkspacesError: 'Workspaces must be enabled while Sessions is on. Enable Workspaces or disable Sessions, then try again.',
       workspaceIdentityError: 'A local workspace looks like the same project as one in the repository. Pull first so the plugin can align their IDs and paths, then push again.',
       conflictPathMismatchError: 'This session is stored at different project paths locally and in the repository. Pull first, then resolve the conflict.',
@@ -244,8 +244,11 @@ window.__ModuleLoader__.load({
       credentialsPassphraseError: 'Credential sync needs its encryption passphrase. Enter it and try again; nothing was transferred.',
       pushed: 'Pushed: {written} files written, {skipped} unchanged files skipped.',
       pushedNoChange: 'Nothing changed; no new commit was created.',
+      pushedChunked: 'Large files: {files} stored as {chunks} chunks.',
       pulled: 'Pulled: {installed} installed, {staged} staged.',
       pulledFailed: 'Pulled: {installed} installed, {staged} staged, {failed} failed.',
+      pushWarnings: '{count} file(s) were not included in this push:',
+      pullFailures: '{count} repository file(s) could not be installed:',
       repoCreated: 'Created private repository {repo}.',
       repoExists: 'The repository already exists: {repo}.',
       resolved: 'Resolved session {id}; kept the local copy.',
@@ -458,7 +461,7 @@ window.__ModuleLoader__.load({
       preferencesSaved: 'ذخیره شد.',
       previewDone: 'مقایسه نشست‌ها کامل شد.',
       previewUnresolved: 'برخی فضاهای کاری مخزن به نقشه مسیر محلی نیاز دارند: {names}. دریافت آن‌ها را رد می‌کند تا زمانی که یک فضای کاری محلی منطبق بسازید یا یک قاعده مسیر اضافه کنید.',
-      vaultFormatError: 'این مخزن از قالب قدیمی استفاده می‌کند که این نسخه نمی‌تواند بخواند. یک مخزن خصوصی تازه بسازید.',
+      vaultFormatError: 'این مخزن از قالبی استفاده می‌کند که این نسخه نمی‌تواند بخواند. افزونهٔ همگام‌سازی گیت‌هاب را روی همهٔ دستگاه‌ها به‌روز کنید؛ مخزن قالب ۱ باید تازه ساخته شود.',
       mappingNeedsWorkspacesError: 'وقتی نشست‌ها روشن‌اند، بخش فضاهای کاری هم باید روشن باشد. فضاهای کاری را روشن یا نشست‌ها را خاموش کنید و دوباره تلاش کنید.',
       workspaceIdentityError: 'یک فضای کاری محلی شبیه همان پروژه در مخزن به نظر می‌رسد. اول دریافت کنید تا شناسه و مسیرها هم‌تراز شوند، سپس دوباره ارسال کنید.',
       conflictPathMismatchError: 'این نشست به‌صورت محلی و در مخزن در مسیرهای پروژه متفاوتی قرار دارد. اول دریافت کنید، سپس تداخل را حل کنید.',
@@ -467,8 +470,11 @@ window.__ModuleLoader__.load({
       credentialsPassphraseError: 'همگام‌سازی اعتبارنامه‌ها به گذرواژه رمزگذاری نیاز دارد. آن را وارد کنید و دوباره تلاش کنید؛ چیزی منتقل نشد.',
       pushed: 'ارسال شد: {written} فایل نوشته شد، {skipped} فایل بدون تغییر نادیده گرفته شد.',
       pushedNoChange: 'چیزی تغییر نکرده بود؛ commit جدیدی ساخته نشد.',
+      pushedChunked: 'فایل‌های بزرگ: {files} فایل در {chunks} قطعه ذخیره شد.',
       pulled: 'دریافت شد: {installed} نصب، {staged} موقت.',
       pulledFailed: 'دریافت شد: {installed} نصب، {staged} موقت، {failed} ناموفق.',
+      pushWarnings: '{count} فایل در این ارسال قرار نگرفتند:',
+      pullFailures: '{count} فایل مخزن نصب نشدند:',
       repoCreated: 'مخزن خصوصی {repo} ساخته شد.',
       repoExists: 'مخزن از قبل وجود دارد: {repo}.',
       resolved: 'تداخل نشست {id} حل شد؛ نسخه محلی نگه داشته شد.',
@@ -640,6 +646,8 @@ window.__ModuleLoader__.load({
 .ghs-notice-bad{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
 .ghs-notice-ok{border-color:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-state-success-primary)}
 .ghs-notice-warn{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary)}
+.ghs-issue-list{display:flex;flex-direction:column;gap:2px;margin:6px 0 0;padding-inline-start:18px;max-height:190px;overflow:auto;overscroll-behavior:contain}
+.ghs-issue-list li{overflow-wrap:anywhere}
 .ghs-toggles{display:flex;flex-direction:column;gap:2px}
 .ghs-toggle{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 16px;min-width:0;padding:7px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .ghs-toggle:last-child{border-bottom:0}
@@ -806,6 +814,7 @@ window.__ModuleLoader__.load({
       const [status, setStatus] = useState(null)
       const [error, setError] = useState(null)
       const [notice, setNotice] = useState(null)
+      const [issues, setIssues] = useState(null)
       const [busy, setBusy] = useState(null)
       const [plan, setPlan] = useState(null)
       const [backups, setBackups] = useState(null)
@@ -892,6 +901,7 @@ window.__ModuleLoader__.load({
           setBusy(name)
           setNotice(null)
           setError(null)
+          setIssues(null)
           try {
             const value = await operation()
             if (typeof success === 'function') setNotice(success(value))
@@ -995,11 +1005,22 @@ window.__ModuleLoader__.load({
               return value
             },
             (value) => {
+              const warnings = value.result?.warnings ?? []
+              setIssues(
+                warnings.length === 0
+                  ? null
+                  : { tone: 'warn', title: t('pushWarnings', { count: warnings.length }), items: warnings },
+              )
               if (value.result?.noChanges === true) return t('pushedNoChange')
-              return t('pushed', {
-                written: value.result?.written?.length ?? 0,
-                skipped: value.result?.skipped?.length ?? 0,
+              const base = t('pushed', {
+                written: value.result?.writtenLogical?.length ?? value.result?.written?.length ?? 0,
+                skipped: value.result?.skippedLogical?.length ?? value.result?.skipped?.length ?? 0,
               })
+              if ((value.result?.chunkedFiles ?? 0) === 0) return base
+              return `${base} ${t('pushedChunked', {
+                files: value.result.chunkedFiles,
+                chunks: value.result.chunkCount ?? 0,
+              })}`
             },
           ),
         [passphrase, run, t],
@@ -1016,7 +1037,20 @@ window.__ModuleLoader__.load({
             },
             (value) => {
               const result = value.result ?? {}
-              const failed = result.failed?.length ?? 0
+              const failures = result.failed ?? []
+              const failed = failures.length
+              setIssues(
+                failed === 0
+                  ? null
+                  : {
+                      tone: 'bad',
+                      title: t('pullFailures', { count: failed }),
+                      items: failures.map((item) => {
+                        const target = item.path ?? item.id ?? 'file'
+                        return `${target}: ${item.reason ?? ''}`.trim()
+                      }),
+                    },
+              )
               const base = failed > 0
                 ? t('pulledFailed', {
                     installed: result.installed?.length ?? 0,
@@ -1636,6 +1670,23 @@ window.__ModuleLoader__.load({
         busy === null ? null : h(Progress, { label: t('busyWorking') }),
         error === null ? null : h('div', { className: 'ghs-notice ghs-notice-bad', role: 'alert' }, error),
         notice === null ? null : h('div', { className: 'ghs-notice ghs-notice-ok', role: 'status' }, notice),
+        issues === null
+          ? null
+          : h(
+              'div',
+              {
+                className: `ghs-notice ${issues.tone === 'bad' ? 'ghs-notice-bad' : 'ghs-notice-warn'}`,
+                role: issues.tone === 'bad' ? 'alert' : 'status',
+              },
+              h('div', null, issues.title),
+              issues.items.length === 0
+                ? null
+                : h(
+                    'ul',
+                    { className: 'ghs-issue-list' },
+                    ...issues.items.map((item, index) => h('li', { key: `issue-${index}` }, item)),
+                  ),
+            ),
 
         h(
           'section',

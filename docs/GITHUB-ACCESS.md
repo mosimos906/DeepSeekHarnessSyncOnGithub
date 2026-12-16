@@ -70,6 +70,7 @@ Then enter the same `owner/name` in the panel. The plugin's `Create private repo
 - The default branch setting is `main`. Change **Device and branch → Branch** if you want a different branch. On the first push to an empty repository, the plugin seeds that branch.
 - Keep the repository **Private**. The Host refuses all sync operations against a public repository. If a repository was made public by mistake, make it private immediately, then review who could read it.
 - Use one repository per vault. One repository can serve many DSH installations, but do not share a vault between unrelated people.
+- Files above 8 MiB are split into 8 MiB chunks and the vault becomes format 3 on the first large-file push. Update **every** device to plugin 1.1.0 or later before that push; older clients refuse a format-3 vault instead of misreading the chunk descriptors.
 
 ## 3. Method A: fine-grained personal access token (recommended)
 
@@ -258,7 +259,7 @@ This prints `true` for a private repository. If you are not using `gh`, make an 
 | --- | --- | --- |
 | `No GitHub token was found` | No panel token, environment variable or `gh` login resolved | Paste a token in the panel, or use one of Methods C–E |
 | GitHub `401 Bad credentials` / `This token is invalid or has expired` | Token was revoked, expired, copied incorrectly or is the wrong type | Create a new token or sign in again; check expiration and copy the whole value |
-| A large blob POST returns `401 Bad credentials` while the account card still shows the login and the repository still loads | GitHub temporarily throttles large blob writes and can use a misleading 401; the token itself is still valid | The plugin retries with backoff. If it still fails after retries, wait a few minutes and push again; replace the token only if status also reports an invalid or missing credential |
+| A large blob POST returns `400`/`401 Bad credentials` while the account card still shows the login and the repository still loads | GitHub temporarily throttles large blob writes and can use a misleading 400/401; the token itself is still valid | Files above 8 MiB are now chunked into small blobs, which avoids most of these failures. If a chunk still receives 400/401, the plugin retries with backoff. If it still fails after retries, wait a few minutes and push again; replace the token only if status also reports an invalid or missing credential |
 | Repository shows **Missing** even though it exists | Wrong `owner/name`, token cannot see the private repository, wrong resource owner, missing repository selection in a fine-grained token, or SSO/approval pending | Check the name, select the repository in the token, use the owner that owns the repository, authorize SSO, or wait for organization approval |
 | `404 Not Found` on repository operations | Same causes as “Missing”; a fine-grained token can also return 404 when it lacks permission | Recheck the token's repository access and contents permission |
 | GitHub `403 Resource not accessible by personal access token` | Fine-grained token lacks **Contents: read and write** or creation permission; organization policy blocks the token | Add the required permission; use a token allowed by the organization; for creation use **Repository creation: read and write** or a classic `repo` token |
@@ -270,7 +271,7 @@ This prints `true` for a private repository. If you are not using `gh`, make an 
 | `The device code expired` or authorization timed out | The code was not entered in time, was cancelled, or the app/page was left waiting too long | Start sign-in again and enter the new code promptly |
 | OAuth sign-in succeeds but stops working later | The OAuth App issued an expiring user token, or the authorization was revoked | Sign in again, or use a personal access token/`gh` login for long-lived unattended use |
 | `The credential encryption passphrase must be at least 8 characters` | **API credentials** section is enabled but no valid passphrase was entered | Enter a passphrase of at least 8 characters for that operation; it is not stored and cannot be recovered |
-| Push fails with `File is too large` | A file is at or above GitHub's 95 MB API blob limit | Exclude large attachments/credential files or reduce their size |
+| Push fails with `File is too large` | A payload reached the GitHub blob guard without being chunked, or a custom/third-party client wrote an oversized blob | Update the plugin on the sending device; files above 8 MiB should be split automatically into 8 MiB chunks. A pre-existing oversized blob from an older client must be removed or reduced before the next push. |
 | `API rate limit exceeded` | GitHub rate limit reached | Wait and retry, or use an authenticated token and avoid repeated full previews |
 | A pulled session is reported as **staged** | The session is still open in this DSH process | Close the session and pull again |
 | The sidebar entry or sidebar icon does not appear | The client bundle has not reloaded yet | Reload the DSH window once; then confirm the plugin row is enabled in **Plugins** |
