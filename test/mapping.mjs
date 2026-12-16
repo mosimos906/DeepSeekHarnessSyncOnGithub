@@ -15,11 +15,16 @@ import { constants as zlibConstants, zstdCompressSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import path, { join } from 'node:path'
 
-import { planSync, pullNow, pushNow, resolveConflict } from '../lib/engine.js'
+import { planSync, pullNow, pushNow, resolveConflict, workspaceMappingReport } from '../lib/engine.js'
 import { scanLocalSessions } from '../lib/vault.js'
 import { projectKey, encodeSegment } from '../lib/paths.js'
 import { gitBlobId, sha256 } from '../lib/util.js'
-import { normalizeWorkspaceDocument, WorkspaceMappingError, mergeWorkspacesForPull } from '../lib/workspace-map.js'
+import {
+  WORKSPACE_CATALOG_VAULT_PATH,
+  WorkspaceMappingError,
+  mergeWorkspacesForPull,
+  normalizeWorkspaceDocument,
+} from '../lib/workspace-map.js'
 import { readSessionHeader } from '../lib/session-map.js'
 
 const ZSTD_OPTIONS = { params: { [zlibConstants.ZSTD_c_checksumFlag]: 1 } }
@@ -343,6 +348,82 @@ async function main() {
     assert.equal(entry.sha256, sha256(remoteBytes), 'the manifest hash matches the resolved session blob')
     const after = await planSync({ vault: remote, home: homeB, profile: 'desktop' })
     assert.equal(after.counts.conflicts, 0, 'the resolving device is in sync after keep-local')
+  })
+
+  await check('the workspace catalog publishes every workspace and maps them by original path', async () => {
+    const catalogHome = await makeHome(root, 'catalog-home')
+    const otherHome = await makeHome(root, 'catalog-other')
+    const catalogRemote = fakeVault()
+    const projectCatalogA = join(root, 'catalog-source', 'ProjectA')
+    const projectCatalogB = join(root, 'catalog-source', 'ProjectB')
+    const projectCatalogC = join(root, 'catalog-source', 'ProjectC')
+    const catalogConfig = {
+      sections: {
+        sessions: true,
+        workspaces: true,
+        presets: false,
+        plugins: false,
+        prompt: false,
+        credentials: false,
+        attachments: false,
+      },
+    }
+    await writeWorkspaceDocument(
+      catalogHome,
+      {
+        'cat-a': workspaceRecord({ path: projectCatalogA, title: 'Project A' }),
+        'cat-b': workspaceRecord({ path: projectCatalogB, title: 'Project B' }),
+      },
+      ['cat-a', 'cat-b'],
+    )
+    const firstPush = await pushNow({ vault: catalogRemote, home: catalogHome, profile: 'desktop', config: catalogConfig })
+    assert.equal(firstPush.noChanges, false)
+    const firstCatalog = JSON.parse(catalogRemote.blobFor(WORKSPACE_CATALOG_VAULT_PATH).toString('utf8'))
+    assert.equal(firstCatalog.kind, 'dsh-sync-workspace-catalog')
+    assert.equal(firstCatalog.version, 1)
+    assert.deepEqual(firstCatalog.workspaces, [
+      { id: 'cat-a', title: 'Project A', path: projectCatalogA },
+      { id: 'cat-b', title: 'Project B', path: projectCatalogB },
+    ])
+
+    await writeWorkspaceDocument(
+      catalogHome,
+      {
+        'cat-a': workspaceRecord({ path: projectCatalogA, title: 'Project A' }),
+        'cat-b': workspaceRecord({ path: projectCatalogB, title: 'Project B' }),
+        'cat-c': workspaceRecord({ path: projectCatalogC, title: 'New Project C' }),
+      },
+      ['cat-a', 'cat-b', 'cat-c'],
+    )
+    const secondPush = await pushNow({ vault: catalogRemote, home: catalogHome, profile: 'desktop', config: catalogConfig })
+    assert.equal(secondPush.noChanges, false)
+    const nextCatalog = JSON.parse(catalogRemote.blobFor(WORKSPACE_CATALOG_VAULT_PATH).toString('utf8'))
+    assert.deepEqual(nextCatalog.workspaces.map((entry) => entry.id), ['cat-a', 'cat-b', 'cat-c'])
+    assert.equal(nextCatalog.workspaces.find((entry) => entry.id === 'cat-c').path, projectCatalogC)
+
+    const explicitLocal = join(root, 'catalog-local', 'ProjectA')
+    const report = await workspaceMappingReport({
+      vault: catalogRemote,
+      home: otherHome,
+      profile: 'desktop',
+      workspacePathRules: [{ from: projectCatalogA, to: explicitLocal, manual: true }],
+    })
+    assert.equal(report.catalogPath, WORKSPACE_CATALOG_VAULT_PATH)
+    assert.equal(report.catalog.length, 3)
+    assert.equal(report.workspaces.length, 3)
+    const mapped = report.workspaces.find((entry) => entry.id === 'cat-a')
+    assert.equal(mapped.title, 'Project A')
+    assert.equal(mapped.remotePath, projectCatalogA)
+    assert.equal(mapped.localPath, path.normalize(explicitLocal))
+    assert.equal(mapped.resolved, true)
+    assert.equal(mapped.pathRule, true)
+    assert.equal(mapped.editable, false)
+    const unresolved = report.workspaces.find((entry) => entry.id === 'cat-b')
+    assert.equal(unresolved.resolved, false)
+    assert.equal(unresolved.localPath, null)
+    assert.equal(unresolved.remotePath, projectCatalogB)
+    assert.equal(unresolved.pathRule, false)
+    assert.ok(unresolved.editable)
   })
 
   await check('the old vault format is refused before any write can misinterpret it', async () => {

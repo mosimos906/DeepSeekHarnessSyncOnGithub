@@ -16,6 +16,7 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 - **Left sidebar entry** — open **GitHub sync** from the left sidebar, or from **Settings → GitHub sync**. The sidebar label follows the selected language.
 - **Two installations** — one plugin and one private repository connect two DSH installations on one PC or on two separate devices.
 - **Automatic workspace path mapping** — workspace ids are aligned and paths are mapped from existing local workspaces, matching title and folder name, learned path prefixes or your home directory. A path that cannot be inferred is skipped, never pointed at the other PC.
+- **Workspace list with local path fields** — the first device publishes every workspace's name and original path in `storages/workspace-catalog.json`; the other device lists them and asks only for the local folder of each workspace that still needs one.
 - **Project files stay outside the sync** — source files, `.git`, builds and IDE metadata never travel. Keep using your normal Git/IDE workflow (for example Visual Studio with an internal GitHub server).
 - **Private repository only** — the Host checks that the target repository is private and refuses plan, push and pull operations on a public repository.
 - **Two ways to grant access in the panel** — paste a fine-grained or classic personal access token, or sign in through an OAuth App device flow. The panel also discovers `GITHUB_TOKEN`/`GH_TOKEN` and a `gh auth login` on the machine.
@@ -23,6 +24,7 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 - **Safe pulls** — replaced files are backed up first, and a session that is currently running on this device is staged instead of overwritten.
 - **Session history is append-only aware** — a longer log wins automatically; genuinely divergent logs require an explicit local/repository choice.
 - **Large files are chunked** — files above 8 MiB are split into 8 MiB blobs under `.dsh-sync/chunks/` and reassembled with SHA-256 verification on pull. This removes the old 24 MiB skip and greatly reduces the chance of GitHub's misleading 400/401 throttling of large blob writes.
+- **Version check and in-panel update** — the panel shows the running plugin version, compares it with the latest public GitHub release, and installs the matching release through DSH's plugin manager on supported installations.
 - **Background sync** — pull on start, a daily or interval schedule, and an optional (advanced) push at turn end. Scheduled runs skip while a session is running.
 - **English and Persian interface** — the panel and the guides are available in both languages.
 
@@ -30,7 +32,7 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 
 - DeepSeek Harness `0.3.0-rc.2` or a later `0.3.x` release (declared through `engines.dsh`).
 - A GitHub.com account and a private repository. GitHub Enterprise Server is not supported; the API host is fixed to `api.github.com`.
-- A private repository for this build. The plugin reads vault formats 2 and 3; format 3 is written as soon as a file needs chunking. Update **every** device to plugin 1.1.0 or later before the first large-file push. A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
+- A private repository for this build. The plugin reads vault formats 2 and 3; format 3 is written as soon as a file needs chunking. Update **every** device to plugin 1.2.0 or later for the current panel, workspace-list UI and format-3 support. A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
 - Network access from the machine running DSH to GitHub.
 - Git on the PATH of the environment that runs DSH when installing from the Git repository (Option B). The release tarball (Option A) does not need Git.
 - A personal access token, an OAuth App, the GitHub CLI, or a DSH-stored token. The plugin itself ships no embedded token or OAuth App.
@@ -44,11 +46,11 @@ The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://gith
 1. Open **Plugins** in DSH.
 2. Choose **Add plugin**.
 3. Enter this release asset URL and choose **Install**:
-   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.1.0/dsh-github-sync-1.1.0.tgz`
+   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.2.0/dsh-github-sync-1.2.0.tgz`
 4. Make sure the **GitHub sync** bundle and row are enabled.
 5. Open **GitHub sync** in the left sidebar. If it is not visible yet, reload the window once after installation.
 
-The release tarball is a packaged snapshot of version 1.1.0. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option or install a newer release tarball.
+The release tarball is a packaged snapshot of version 1.2.0. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option, the in-panel update button, or install a newer release tarball.
 
 ### Option B — Git repository (requires Git)
 
@@ -75,7 +77,7 @@ If the `dsh` command is on PATH, install the bundle into a profile with one of t
 dsh plugin --profile <profile> add github:mosimos906/DeepSeekHarnessSyncOnGithub
 
 # Release tarball install (no Git required)
-dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.1.0/dsh-github-sync-1.1.0.tgz
+dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.2.0/dsh-github-sync-1.2.0.tgz
 
 # Remove the plugin and its bundle layer
 dsh plugin --profile <profile> remove dsh-github-sync
@@ -91,6 +93,22 @@ For development, install this directory as a local plugin bundle:
 2. Choose **Add plugin** and select this package directory, or install the directory with your DSH plugin installation command.
 3. Make sure the **GitHub sync** plugin row is enabled.
 4. Open **GitHub sync** in the left sidebar. If the entry is not visible yet, reload the window once after installation.
+
+## Updating the plugin
+
+The **Plugin version** card at the top of the GitHub sync panel shows the version running in this profile and compares it with the latest public release in [mosimos906/DeepSeekHarnessSyncOnGithub](https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/latest). When a newer release exists and this installation can be replaced, the card offers **Update to …**. That action uses DSH's own plugin manager, asks it to install the exact package name and version, and lets DSH stop and reload the plugin rows (or ask for a restart when HMR is off).
+
+The update path depends on how this profile installed the plugin:
+
+- a **release tarball** install installs the latest `dsh-github-sync-<version>.tgz` release asset;
+- a **Git** install pinned to a full commit updates to the release commit;
+- a registry installation uses the plugin manager's registry update path when DSH marks it updatable;
+- a local `link:`/`file:` checkout is never replaced automatically; update the checkout and restart DSH;
+- a Git install that is not pinned to a full commit updates from the release tarball.
+
+The release check uses GitHub's public API without sending the sync token. A failed check leaves the plugin unchanged. A failed install is reported in the panel; when the updater had to remove the previous copy first, it attempts to restore that dependency. A plugin older than 1.2.0 has no update card and needs one manual update.
+
+On a profile with HMR, DSH cannot replace an installed release tarball in a single plugin-manager call. The update first removes this bundle and then installs the new release, so the GitHub sync panel can briefly disappear; reopen it if DSH does not restore it. If the new installation fails, the updater attempts to install the previous dependency spec again. On a profile without HMR, the new version is installed over the running copy and DSH asks for a restart.
 
 ## Uninstall
 
@@ -114,7 +132,7 @@ If you saved a GitHub token in the plugin, removing the plugin does not delete i
 2. Under **GitHub account**, grant access to a private repository. The recommended way is a fine-grained personal access token with **Contents: read and write**; add **Repository creation: read and write** only if you want the panel to create the repository for you. Paste it and choose **Save token**. The token is validated with GitHub before it is stored.
 3. Enter the repository as `owner/name` under **Private repository** and choose **Save**. If the repository does not exist and the token is allowed to create it, choose **Create private repository**.
 4. Choose **Preview session changes**, then **Push to GitHub**.
-5. On the second installation, install the plugin the same way (release tarball or Git address), grant access to the same repository, and enter the same `owner/name`. Before that device's first pull, have a local DSH workspace for each local project checkout you want mapped, or add path rules in the panel. Then choose **Pull from GitHub**.
+5. On the second installation, install the plugin the same way (release tarball or Git address), grant access to the same repository, and enter the same `owner/name`. In **Workspace path mapping**, review the repository workspaces with their original paths and enter a local folder for each workspace that still needs one (or add prefix rules). Then choose **Pull from GitHub**.
 
 If you need the complete list of access methods, permission details, organization rules and troubleshooting, read the [English access guide](docs/GITHUB-ACCESS.md) or the [Persian access guide](docs/GITHUB-ACCESS.fa.md).
 
@@ -143,18 +161,20 @@ When a workspace is pulled on the second device, its local directory is chosen i
 
 Manual prefix rules are edited under **Workspace path mapping** in the panel. They are stored only in this device's profile and are never uploaded. Mapping requires **Workspaces** to be enabled whenever **Sessions** are being synced; the panel shows a warning for the unsupported combination, and the Host refuses it.
 
+The first device also writes `storages/workspace-catalog.json` beside `storages/workspace.json`. It lists each workspace's id, title and original path in workspace order and is rebuilt on every push, so a newly added workspace appears after the next push. On another device the **Workspace path mapping** card presents those entries with their original paths. A workspace already matched to a local workspace or a path rule is shown with its mapped path; only a workspace with no local mapping yet gets a local-path field. Saving a path stores an exact device-local mapping rule for that original path and is not uploaded. The catalog is a convenience view; `storages/workspace.json` remains the DSH registry that pull applies.
+
 Only sessions whose `cwd` is inside a synchronized workspace get a portable vault cwd (`dsh-workspace://<workspace-id>[/relative]`). On pull the plugin resolves that to the local workspace directory and installs the session under the directory key for that path. Sessions outside every workspace travel with their original path. A saved working-directory change inside a session (a `workspace-root/change` event) is not path-rewritten; when that old directory is missing on the new device, DSH falls back to the session's original project, which is mapped.
 
 The workspace registry is a DSH domain file loaded at startup. A workspace id alignment or addition written by a pull becomes visible after DSH restarts; the panel appends a restart reminder when it updates the registry. A device with a local workspace that looks like a repository workspace but has a different id is refused on push and told to pull first.
 
-The vault uses format version 3 once a file is chunked, and format version 2 otherwise. This build reads both and refuses repositories written in the older format 1 rather than misread their paths. Use a fresh private repository if the repository is still format 1. Because format 3 requires chunk-aware readers, update every device to plugin 1.1.0 or later before the first large-file push.
+The vault uses format version 3 once a file is chunked, and format version 2 otherwise. This build reads both and refuses repositories written in the older format 1 rather than misread their paths. Use a fresh private repository if the repository is still format 1. Because format 3 requires chunk-aware readers, update every device to plugin 1.2.0 or later before the first large-file push.
 
 ## What travels
 
 | Section | Default | What is transferred |
 | --- | --- | --- |
 | Sessions and message history | On | DSH session logs, grouped by session id; sessions inside a workspace carry a portable workspace-relative `cwd` and are stored under the canonical workspace project key |
-| Workspaces, order, archive and pins | On | Workspace records and their session memberships, merged by workspace id; local paths are kept, remote-only paths are mapped, source files are not included |
+| Workspaces, order, archive and pins | On | Workspace records and their session memberships, merged by workspace id; local paths are kept, remote-only paths are mapped, source files are not included; a readable `storages/workspace-catalog.json` lists workspace names and original paths |
 | Agent presets | On | Files under `~/.dsh/.agent-presets` |
 | Plugin inventory | On | The profile `package.json` and `cordis.patch.yml`; plugin packages and project source files are not transferred |
 | Custom prompt | Off | User-level `prompt-inject.md` |
@@ -237,6 +257,7 @@ dsh-github-sync/
 │   ├── github.js         Git Data API client and private-repository creation
 │   ├── github-login.js   OAuth device flow and token verification
 │   ├── schedule-next.js  local wall-clock scheduling and DST handling
+│   ├── plugin-update.js  version comparison, latest release and update-mode selection
 │   ├── engine.js         plan, push, pull, resolve, backups and preferences
 │   └── util.js           hashing, atomic writes and directory walking
 ├── cordis.patch.yml
@@ -246,7 +267,7 @@ dsh-github-sync/
 ├── docs/GITHUB-ACCESS.fa.md
 ├── README.md
 ├── README.fa.md
-└── test/{chunking,drive,host,mapping}.mjs
+└── test/{chunking,drive,host,mapping,update}.mjs
 ```
 
 ## Development and tests
@@ -259,9 +280,10 @@ node test/chunking.mjs
 node test/github-retry.mjs
 node test/host.mjs
 node test/mapping.mjs
+node test/update.mjs
 ```
 
-`drive.mjs` exercises the original engine: multi-frame session logs, prefix classification, push/pull, staging, backups, conflict resolution (including a vault index update that makes the chosen copy visible to another device), a plain pull that leaves divergent history untouched, rejection of traversal paths from the repository, profile merging, credential encryption, preferences, scheduling and lossless JSON. `chunking.mjs` covers large files above the old 24 MiB cap, descriptor/chunk packing, pull reassembly and integrity checks, no-op reruns, old-chunk cleanup on replace/shrink, a missing-chunk failure that is reported instead of skipped, and chunked session comparison through plan and pull. `github-retry.mjs` covers GitHub's misleading 400/401 when it throttles a large blob write: the same token still reads, the blob is retried, and a real credential failure is not. `host.mjs` exercises the real Host plugin and its route/tool surface, including PAT storage, private-repository refusal and the WebServer required-auth policy on every browser route. `mapping.mjs` runs two homes with different project roots through the real host-path mapping: workspace id alignment, learned prefix rules, home-directory mapping, portable session cwds, an ungrouped session that keeps its original relative path, a mapped conflict resolution, a byte-identical no-op push after pull, an append that travels back, and the refusal of an old vault format.
+`drive.mjs` exercises the original engine: multi-frame session logs, prefix classification, push/pull, staging, backups, conflict resolution (including a vault index update that makes the chosen copy visible to another device), a plain pull that leaves divergent history untouched, rejection of traversal paths from the repository, profile merging, credential encryption, preferences, scheduling and lossless JSON. `chunking.mjs` covers large files above the old 24 MiB cap, descriptor/chunk packing, pull reassembly and integrity checks, no-op reruns, old-chunk cleanup on replace/shrink, a missing-chunk failure that is reported instead of skipped, and chunked session comparison through plan and pull. `github-retry.mjs` covers GitHub's misleading 400/401 when it throttles a large blob write: the same token still reads, the blob is retried, and a real credential failure is not. `host.mjs` exercises the real Host plugin and its route/tool surface, including PAT storage, private-repository refusal, version reporting, public release checks, simulated self-update through the plugin manager, the HMR remove/install fallback and restore of the previous tarball after a failed replacement, workspace-mapping feed and the WebServer required-auth policy on every browser route. `mapping.mjs` runs two homes with different project roots through the real host-path mapping: workspace id alignment, learned prefix rules, home-directory mapping, portable session cwds, an ungrouped session that keeps its original relative path, a mapped conflict resolution, a byte-identical no-op push after pull, an append that travels back, the workspace catalog being updated when a workspace is added, per-workspace mapping by original path, and the refusal of an old vault format. `update.mjs` covers version ordering, release metadata, update-mode selection and the public release request carrying no sync token.
 
 ## Known limits
 
@@ -273,7 +295,8 @@ node test/mapping.mjs
 - Sessions outside every workspace keep their original absolute cwd. Their project history still travels, but no workspace path mapping applies to them.
 - Changing a session's working directory inside a session is not remapped by this version; when the old directory is missing on another device, DSH falls back to the mapped original project.
 - A workspace registry update, including an id alignment or an added workspace, becomes visible only after DSH restarts. Pulled session logs are installed on disk immediately.
-- The vault format is 3 for repositories with chunked files and 2 otherwise. Repositories written by the upstream format-1 layout are refused rather than migrated. Format 3 requires plugin 1.1.0 or later on every device.
+- The vault format is 3 for repositories with chunked files and 2 otherwise. Repositories written by the upstream format-1 layout are refused rather than migrated. Format 3 requires plugin 1.1.0 or later; the current panel, workspace-list UI and update card require plugin 1.2.0 or later.
+- The in-panel updater does not replace a local `link:`/`file:` checkout. A release-tarball install or an unpinned Git install is updated by installing the latest release tarball; a Git install remains on Git only when it is pinned to a full commit. An older plugin without the update card must be updated once manually.
 - The built-in OAuth device-flow sign-in does not implement refresh-token rotation. If an OAuth App issues expiring user tokens, sign in again when GitHub reports the token as expired; for unattended scheduled sync, prefer a personal access token or `gh` login.
 - Automatic startup, scheduled and turn-end runs cannot prompt for the credential passphrase, so API-credential sync is an interactive panel operation.
 - The plugin does not install pulled plugin packages. It only syncs the profile's inventory and configuration.
@@ -281,6 +304,6 @@ node test/mapping.mjs
 
 ## Credits and license
 
-This project is a modified fork of [`chenlie84/dsh-sync-station`](https://github.com/chenlie84/dsh-sync-station), which is MIT licensed. The original copyright and license text are retained in [LICENSE](LICENSE). The fork adds the left-sidebar and Settings surfaces, direct personal-access-token entry, private-repository enforcement, Persian UI, automatic cross-device workspace path mapping, portable session cwds, chunked large-file transport, Windows-safe backup file names, correct GitHub preference merging, the `backups` GET route fix, conflict-safe pull behavior and additional tests and documentation.
+This project is a modified fork of [`chenlie84/dsh-sync-station`](https://github.com/chenlie84/dsh-sync-station), which is MIT licensed. The original copyright and license text are retained in [LICENSE](LICENSE). The fork adds the left-sidebar and Settings surfaces, direct personal-access-token entry, private-repository enforcement, Persian UI, automatic cross-device workspace path mapping, a workspace catalog and per-workspace local-path fields, portable session cwds, chunked large-file transport, an in-panel version check and updater, Windows-safe backup file names, correct GitHub preference merging, the `backups` GET route fix, conflict-safe pull behavior and additional tests and documentation.
 
 MIT — see [LICENSE](LICENSE).

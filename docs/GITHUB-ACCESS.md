@@ -70,7 +70,7 @@ Then enter the same `owner/name` in the panel. The plugin's `Create private repo
 - The default branch setting is `main`. Change **Device and branch → Branch** if you want a different branch. On the first push to an empty repository, the plugin seeds that branch.
 - Keep the repository **Private**. The Host refuses all sync operations against a public repository. If a repository was made public by mistake, make it private immediately, then review who could read it.
 - Use one repository per vault. One repository can serve many DSH installations, but do not share a vault between unrelated people.
-- Files above 8 MiB are split into 8 MiB chunks and the vault becomes format 3 on the first large-file push. Update **every** device to plugin 1.1.0 or later before that push; older clients refuse a format-3 vault instead of misreading the chunk descriptors.
+- Files above 8 MiB are split into 8 MiB chunks and the vault becomes format 3 on the first large-file push. Update **every** device to plugin 1.2.0 or later before that push; older clients refuse a format-3 vault instead of misreading the chunk descriptors.
 
 ## 3. Method A: fine-grained personal access token (recommended)
 
@@ -272,6 +272,7 @@ This prints `true` for a private repository. If you are not using `gh`, make an 
 | OAuth sign-in succeeds but stops working later | The OAuth App issued an expiring user token, or the authorization was revoked | Sign in again, or use a personal access token/`gh` login for long-lived unattended use |
 | `The credential encryption passphrase must be at least 8 characters` | **API credentials** section is enabled but no valid passphrase was entered | Enter a passphrase of at least 8 characters for that operation; it is not stored and cannot be recovered |
 | Push fails with `File is too large` | A payload reached the GitHub blob guard without being chunked, or a custom/third-party client wrote an oversized blob | Update the plugin on the sending device; files above 8 MiB should be split automatically into 8 MiB chunks. A pre-existing oversized blob from an older client must be removed or reduced before the next push. |
+| A newer release is listed but there is no Update button | The installed copy is a local `link:`/`file:` checkout, or DSH's plugin manager cannot manage this dependency | Update the local checkout and restart DSH; or install the release tarball once, after which the in-panel updater can replace it. |
 | `API rate limit exceeded` | GitHub rate limit reached | Wait and retry, or use an authenticated token and avoid repeated full previews |
 | A pulled session is reported as **staged** | The session is still open in this DSH process | Close the session and pull again |
 | The sidebar entry or sidebar icon does not appear | The client bundle has not reloaded yet | Reload the DSH window once; then confirm the plugin row is enabled in **Plugins** |

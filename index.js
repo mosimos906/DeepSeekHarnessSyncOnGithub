@@ -28,12 +28,21 @@ import {
   pruneBackups,
   readRemoteManifest,
   resolveConflict,
+  workspaceMappingReport,
 } from './lib/engine.js'
 import { scanLocalSessions } from './lib/vault.js'
 import { resolveTokenDetail } from './lib/github.js'
 import { startDeviceFlow, pollDeviceFlow, describeToken } from './lib/github-login.js'
 import { nextRun, describeSchedule, parseClock } from './lib/schedule-next.js'
-import { ensureDir, readJson, token as randomToken, writeFileAtomic } from './lib/util.js'
+import { ensureDir, readJson, token as randomToken, writeFileAtomic, writeJsonAtomic } from './lib/util.js'
+import {
+  PLUGIN_NAME,
+  PLUGIN_REPOSITORY,
+  fetchLatestPluginRelease,
+  fetchReleaseCommit,
+  isNewerPluginVersion,
+  resolvePluginUpdateMode,
+} from './lib/plugin-update.js'
 
 /** Loader plugin name. */
 export const name = 'dsh-github-sync'
@@ -49,6 +58,20 @@ const MAX_BODY_BYTES = 64 * 1024
 
 const REPO_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
 const BRANCH_NAME = /^[A-Za-z0-9._/-]+$/
+const PLUGIN_PACKAGE_URL = new URL('./package.json', import.meta.url)
+const PLUGIN_RELEASE_CACHE_MS = 5 * 60 * 1000
+const PLUGIN_UPDATE_STALE_MS = 10 * 60 * 1000
+
+let pluginVersion
+/** The version of the code currently loaded by this Host process. */
+async function readPluginVersion() {
+  if (pluginVersion === undefined) {
+    pluginVersion = readFile(PLUGIN_PACKAGE_URL, 'utf8')
+      .then((text) => JSON.parse(text).version ?? null)
+      .catch(() => null)
+  }
+  return pluginVersion
+}
 
 /** A typed failure that the route layer turns into a 4xx instead of a 500. */
 class InputError extends Error {
@@ -120,7 +143,7 @@ function readPreferencesPatch(body) {
   }
   if ('workspacePathRules' in patch) {
     if (!Array.isArray(patch.workspacePathRules)) throw new InputError('workspacePathRules must be an array.')
-    if (patch.workspacePathRules.length > 100) throw new InputError('At most 100 workspace path rules are supported.')
+    if (patch.workspacePathRules.length > 500) throw new InputError('At most 500 workspace path rules are supported.')
     const rules = []
     for (const entry of patch.workspacePathRules) {
       if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -219,6 +242,10 @@ export function apply(ctx, config = {}) {
   const logger = createLogger()
   const paths = layout()
   const preferences = new PreferencesStore(paths, logger)
+  const updateStateFile = join(paths.stateDir, `plugin-update-${String(paths.profile).replace(/[^A-Za-z0-9._-]/g, '_')}.json`)
+  let pluginUpdateBusy = false
+  let pluginReleaseCache = null
+  let pluginReleaseCheck
 
   /** Operations run one at a time: two concurrent pushes would fight the same ref. */
   let busy = null
@@ -261,6 +288,248 @@ export function apply(ctx, config = {}) {
     return detail
   }
   const accessToken = async (force = false) => (await tokenDetail(force)).token
+
+  /** Optional DSH services are looked up lazily so the plugin still works without them. */
+  const pluginManagerService = () => {
+    try {
+      return ctx.get('pluginManager')
+    } catch {
+      return undefined
+    }
+  }
+
+  const readPluginBundle = async () => {
+    const manager = pluginManagerService()
+    if (manager === undefined) return { manager: undefined, bundle: undefined }
+    try {
+      const list = await manager.listBundles({ names: [PLUGIN_NAME] })
+      return {
+        manager,
+        bundle: Array.isArray(list) ? list.find((entry) => entry?.name === PLUGIN_NAME) : undefined,
+      }
+    } catch (error) {
+      logger(`Could not read plugin bundle metadata: ${error?.message ?? error}`)
+      return { manager, bundle: undefined }
+    }
+  }
+
+  const latestPluginRelease = async (refresh = false) => {
+    if (!refresh && pluginReleaseCache !== null && Date.now() - pluginReleaseCache.at < PLUGIN_RELEASE_CACHE_MS) {
+      return pluginReleaseCache.value
+    }
+    if (pluginReleaseCheck !== undefined) return pluginReleaseCheck
+    pluginReleaseCheck = fetchLatestPluginRelease()
+      .then((value) => {
+        pluginReleaseCache = { value, at: Date.now() }
+        return value
+      })
+      .finally(() => {
+        pluginReleaseCheck = undefined
+      })
+    return pluginReleaseCheck
+  }
+
+  const isRecentUpdate = (state) => {
+    if (state?.status !== 'running' || typeof state.startedAt !== 'string') return false
+    const started = Date.parse(state.startedAt)
+    return Number.isFinite(started) && Date.now() - started < PLUGIN_UPDATE_STALE_MS
+  }
+
+  /**
+   * Installed/running version, the latest public release and whether the
+   * current installation can be replaced by the DSH plugin manager.
+   */
+  const pluginUpdateInfo = async (refresh = false) => {
+    const currentVersion = await readPluginVersion()
+    const { manager, bundle } = await readPluginBundle()
+    const mode = manager === undefined
+      ? { mode: 'unavailable', supported: false, reason: 'manager-unavailable' }
+      : resolvePluginUpdateMode(bundle)
+    let latest = null
+    let error = null
+    try {
+      latest = await latestPluginRelease(refresh)
+    } catch (failure) {
+      error = failure?.message ?? String(failure)
+    }
+    const storedState = await readJson(updateStateFile)
+    const updateRunning = pluginUpdateBusy || isRecentUpdate(storedState)
+    const installedVersion = typeof bundle?.version === 'string' ? bundle.version : currentVersion
+    const updateAvailable = latest !== null && currentVersion !== null && isNewerPluginVersion(latest.version, currentVersion)
+    const aheadOfRelease = latest !== null && currentVersion !== null && isNewerPluginVersion(currentVersion, latest.version)
+    const restartNeeded = updateAvailable && installedVersion !== null && !isNewerPluginVersion(latest.version, installedVersion)
+    let reason = null
+    if (latest === null) reason = 'check-failed'
+    else if (currentVersion === null) reason = 'version-unavailable'
+    else if (updateRunning) reason = 'already-running'
+    else if (!updateAvailable) reason = aheadOfRelease ? 'ahead-of-release' : 'up-to-date'
+    else if (!mode.supported) reason = mode.reason
+    else if (restartNeeded) reason = 'restart-required'
+    else if (mode.mode === 'tarball' && latest.assetUrl === null) reason = 'asset-missing'
+    const canUpdate = updateAvailable
+      && mode.supported
+      && !restartNeeded
+      && !updateRunning
+      && (mode.mode !== 'tarball' || latest.assetUrl !== null)
+    return {
+      currentVersion,
+      installedVersion,
+      latest,
+      updateAvailable,
+      aheadOfRelease,
+      restartNeeded,
+      canUpdate,
+      updateMode: mode.mode,
+      updateSupported: mode.supported,
+      updateReason: reason,
+      updateState: storedState ?? null,
+      updateRunning,
+      installed: {
+        found: bundle !== undefined,
+        version: bundle?.version ?? null,
+        source: bundle?.source ?? null,
+        update: bundle?.update ?? null,
+        managerAvailable: manager !== undefined,
+      },
+      error,
+      checkedAt: new Date().toISOString(),
+    }
+  }
+
+  /**
+   * Start a self-update without waiting for it in the HTTP handler. The
+   * plugin manager may unload this plugin while it installs the next version,
+   * so the progress lives in a small file that both the old and the new copy
+   * of the panel can read.
+   */
+  const startPluginUpdate = async () => {
+    if (busy !== null) throw new InputError(`A sync task is already running (${busy}). Wait for it to finish.`, 409, 'sync-busy')
+    if (pluginUpdateBusy) throw new InputError('A plugin update is already running.', 409, 'plugin-update-running')
+    const storedState = await readJson(updateStateFile)
+    if (isRecentUpdate(storedState)) {
+      throw new InputError('A plugin update is already running.', 409, 'plugin-update-running')
+    }
+    const info = await pluginUpdateInfo(true)
+    if (info.error !== null) throw new InputError(`Could not check GitHub for the latest plugin release: ${info.error}`, 502, 'plugin-update-check-failed')
+    if (!info.updateAvailable) throw new InputError('This plugin is already on the latest release.', 400, 'plugin-update-not-needed')
+    if (!info.canUpdate) {
+      const reasons = {
+        'local-install': 'This plugin is installed from a local checkout, so it is not replaced automatically. Update the checkout and restart DSH.',
+        'bundle-not-found': 'DSH does not list this plugin as a profile bundle, so it cannot be updated from here.',
+        'source-unavailable': 'DSH did not report how this plugin was installed, so it cannot be updated from here.',
+        'asset-missing': 'The latest release does not include the plugin tarball.',
+        'restart-required': 'A newer version is already installed. Restart DSH to use it.',
+        'already-running': 'A plugin update is already running.',
+        'manager-unavailable': 'The DSH plugin manager is not available in this profile.',
+      }
+      throw new InputError(reasons[info.updateReason] ?? 'This plugin installation cannot be updated automatically.', 400, 'plugin-update-unavailable')
+    }
+    const manager = pluginManagerService()
+    if (manager === undefined) throw new InputError('The DSH plugin manager is not available in this profile.', 503, 'plugin-update-unavailable')
+    const latest = info.latest
+    const requestId = randomToken(8)
+    const base = {
+      status: 'running',
+      profile: paths.profile,
+      fromVersion: info.currentVersion,
+      targetVersion: latest.version,
+      mode: info.updateMode,
+      requestId,
+      startedAt: new Date().toISOString(),
+    }
+    await writeJsonAtomic(updateStateFile, base, 0o600)
+    busy = 'plugin-update'
+    pluginUpdateBusy = true
+    void (async () => {
+      try {
+        let result
+        if (info.updateMode === 'tarball') {
+          if (latest.assetUrl === null) throw new Error('The latest release does not include the plugin tarball.')
+          const previousSource = typeof info.installed.source === 'string' ? info.installed.source : ''
+          const installTarball = () => manager.installBundle(latest.assetUrl, {
+            enabled: true,
+            expected: { name: PLUGIN_NAME, version: latest.version },
+            requestId: randomToken(8),
+          })
+          result = await installTarball()
+          if (result?.application === 'failed' && result?.error?.code === 'already-installed') {
+            // With HMR the manager refuses to install a package that is already
+            // a profile dependency (installBundle cannot replace it). The
+            // manager's updateBundle has no tarball mode, so remove the old
+            // copy and install the release in two steps. The running copy keeps
+            // this background promise alive long enough to finish the install.
+            if (typeof manager.removeBundle !== 'function') {
+              result = { ...result, error: { code: 'already-installed', diagnostic: 'The plugin manager cannot remove the installed copy in this DSH version.' } }
+            } else {
+              const removal = await manager.removeBundle(PLUGIN_NAME)
+              if (removal?.application === 'failed' || removal?.application === 'cancelled') {
+                result = removal
+              } else {
+                const target = await installTarball()
+                if ((target?.application === 'failed' || target?.application === 'cancelled') && previousSource !== '') {
+                  try {
+                    const restore = await manager.installBundle(previousSource, {
+                      enabled: true,
+                      requestId: randomToken(8),
+                    })
+                    if (restore?.application === 'failed' && target.error === undefined) {
+                      target.error = restore.error ?? { code: 'restore-failed', diagnostic: 'The previous plugin version could not be restored.' }
+                    }
+                  } catch (failure) {
+                    if (target.error === undefined) {
+                      target.error = { code: 'restore-failed', diagnostic: failure?.message ?? String(failure) }
+                    }
+                  }
+                }
+                result = target
+              }
+            }
+          }
+        } else if (info.updateMode === 'git') {
+          const commit = await fetchReleaseCommit(latest.tag)
+          const update = await manager.updateBundle(PLUGIN_NAME, latest.version, {
+            spec: `github:${PLUGIN_REPOSITORY}#${commit}`,
+            requestId,
+          })
+          result = update?.result
+        } else if (info.updateMode === 'registry') {
+          const update = await manager.updateBundle(PLUGIN_NAME, latest.version, { requestId })
+          result = update?.result
+        } else {
+          throw new Error(`Unsupported plugin update mode: ${String(info.updateMode)}`)
+        }
+        const application = result?.application ?? 'failed'
+        const status = application === 'applied'
+          ? 'applied'
+          : application === 'restart-required'
+            ? 'restart-required'
+            : application === 'cancelled'
+              ? 'cancelled'
+              : 'failed'
+        await writeJsonAtomic(updateStateFile, {
+          ...base,
+          status,
+          application,
+          stage: result?.stage ?? null,
+          error: result?.error?.diagnostic ?? result?.error?.code ?? null,
+          warnings: result?.warnings ?? [],
+          finishedAt: new Date().toISOString(),
+        }, 0o600)
+      } catch (failure) {
+        await writeJsonAtomic(updateStateFile, {
+          ...base,
+          status: 'failed',
+          application: 'failed',
+          error: failure?.message ?? String(failure),
+          finishedAt: new Date().toISOString(),
+        }, 0o600).catch(() => {})
+      } finally {
+        pluginUpdateBusy = false
+        if (busy === 'plugin-update') busy = null
+      }
+    })()
+    return { ok: true, started: true, targetVersion: latest.version, mode: info.updateMode, state: base }
+  }
 
   /**
    * Build a GitHub client from the saved repository and the available token.
@@ -388,6 +657,7 @@ export function apply(ctx, config = {}) {
     return {
       ok: true,
       plugin: name,
+      version: await readPluginVersion(),
       device: { id: device.id, label: stored.deviceLabel || device.id, createdAt: device.createdAt ?? null },
       preferences: {
         ...stored,
@@ -455,6 +725,22 @@ export function apply(ctx, config = {}) {
     }
 
     route('/status', status, 'GET')
+    route('/workspace-mapping', async () => {
+      const { vault: client, stored } = await vault()
+      const report = await workspaceMappingReport({
+        vault: client,
+        home: paths.home,
+        profile: paths.profile,
+        workspacePathRules: stored.workspacePathRules,
+      })
+      return { ok: true, ...report }
+    }, 'GET')
+    route('/plugin/update-check', async (body) => ({ ok: true, ...(await pluginUpdateInfo(body?.refresh === true)) }))
+    route('/plugin/update', async () => startPluginUpdate())
+    route('/plugin/update-status', async () => {
+      const state = await readJson(updateStateFile)
+      return { ok: true, state: state ?? null }
+    }, 'GET')
     route('/preferences', async (body) => {
       const clean = readPreferencesPatch(body)
       const saved = await preferences.save(clean)
@@ -707,6 +993,7 @@ export function apply(ctx, config = {}) {
       return {
         ok: true,
         summary: [
+          `Plugin: dsh-github-sync ${snapshot.version ?? 'unknown'}`,
           `Local sessions: ${snapshot.local.sessions} (${snapshot.local.bytes} B)`,
           `Repository: ${snapshot.remote.exists === false ? 'missing; it can be created from the panel' : snapshot.remote.exists === true ? 'connected' : snapshot.remote.error}`,
           `Credential: ${snapshot.credential.present ? (snapshot.credential.source ?? 'present') : 'missing'}`,

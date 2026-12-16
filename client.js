@@ -66,6 +66,34 @@ window.__ModuleLoader__.load({
       authMissingClient: 'No OAuth App Client ID is configured. Enter one to sign in.',
       authDeviceCode: 'Could not start GitHub sign-in. Check the Client ID and try again.',
       repoRequired: 'A connected private repository is required first.',
+      pluginUpdateTitle: 'Plugin version',
+      pluginUpdateHint: 'Shows the running GitHub Sync version and compares it with the latest public release. DSH may briefly stop and reload this plugin while updating.',
+      pluginUpdateInstalled: 'Running version',
+      pluginUpdateLatest: 'Latest release',
+      pluginUpdateCheck: 'Check for updates',
+      pluginUpdateChecking: 'Checking…',
+      pluginUpdateUpdate: 'Update to {version}',
+      pluginUpdateUpdating: 'Updating…',
+      pluginUpdateUpToDate: 'You are using the latest release.',
+      pluginUpdateAvailable: 'Version {version} is available.',
+      pluginUpdateBadge: 'Update available',
+      pluginUpdateAhead: 'This development build is newer than the latest release ({version}).',
+      pluginUpdateCheckFailed: 'GitHub could not be checked: {reason}',
+      pluginUpdateLocal: 'This installation is a local checkout; automatic update is unavailable. Update the checkout and restart DSH.',
+      pluginUpdateManagerUnavailable: 'The DSH plugin manager is unavailable in this profile; update manually.',
+      pluginUpdateBundleNotFound: 'DSH does not manage this plugin as a profile bundle; update manually.',
+      pluginUpdateSourceUnavailable: 'DSH did not report the installation source; update manually.',
+      pluginUpdateAssetMissing: 'The latest release does not include the plugin tarball.',
+      pluginUpdateRestartNeeded: 'A newer version is already installed; restart DSH to use it.',
+      pluginUpdateAlreadyRunning: 'A plugin update is already running.',
+      pluginUpdateVersionUnavailable: 'The installed version could not be read.',
+      pluginUpdateOpenRelease: 'Open release',
+      pluginUpdateRunning: 'Updating the plugin to {version}…',
+      pluginUpdateApplied: 'Plugin updated to {version}. Reloading the window…',
+      pluginUpdateRestart: 'Plugin updated to {version}. Restart DSH to finish.',
+      pluginUpdateFailed: 'Plugin update failed: {reason}',
+      pluginUpdateCancelled: 'The plugin update was cancelled.',
+      pluginUpdateUnknown: 'The update did not report a result. Check the Plugins page or restart DSH.',
 
       repo: 'Private repository',
       repoConnected: 'Connected',
@@ -144,7 +172,27 @@ window.__ModuleLoader__.load({
       guideOAuthLink: 'Create an OAuth App',
       guideDocsHint: 'Full guides: docs/GITHUB-ACCESS.md (English) and docs/GITHUB-ACCESS.fa.md (فارسی).',
       workspacePathsTitle: 'Workspace path mapping',
-      workspacePathsHint: 'Across PCs, workspaces are matched by ID, shared sessions, title and folder name, or a prefix learned from one matching workspace. Add a rule when project roots differ and nothing was detected. Rules apply to this device only and are never pushed to the repository. A pull that changes the workspace registry needs a DSH restart.',
+      workspacePathsHint: 'Workspaces published by the first device are listed below with their original paths. Enter a local folder for any workspace that still needs one. Mappings apply only to this device; the repository keeps the full list in storages/workspace-catalog.json. A pull that changes the workspace registry needs a DSH restart.',
+      workspacePrefixRulesTitle: 'Prefix rules (optional)',
+      workspacePrefixRulesHint: 'A prefix rule maps a whole remote project root to a local root and is useful when several workspaces share a root. Use a more specific rule to override or repair an automatic mapping. Prefix rules stay on this device.',
+      workspaceListRefresh: 'Refresh list',
+      workspaceListLoading: 'Reading workspaces from GitHub…',
+      workspaceListUnavailable: 'Connect a private repository to load the workspace list.',
+      workspaceListNotReady: 'The workspace list is not available right now. Refresh after the repository connection is ready.',
+      workspaceListEmpty: 'The repository does not list any workspaces yet. Push from the first device to publish the list.',
+      workspaceListError: 'Could not read repository workspaces: {reason}',
+      workspaceNeedsLocalPath: 'Needs a local path.',
+      workspaceMappedAutomatically: 'Mapped automatically. Add a more specific prefix rule to override it.',
+      workspaceMappedLocally: 'Matched to an existing local workspace. Change that DSH workspace to use another folder.',
+      workspaceMappedByRule: 'Mapped by a prefix rule.',
+      workspaceRuleNeedsEdit: 'A prefix rule matches this workspace, but the mapped path cannot be used. Edit the rule under Prefix rules.',
+      workspaceLocalPathLabel: 'Local path',
+      workspaceLocalPathPlaceholder: 'D:/Projects/MyProject',
+      workspaceSavePaths: 'Save workspace paths',
+      workspacePathsSaving: 'Saving…',
+      workspacePathsSaved: 'Workspace paths saved.',
+      workspacePathsUnchanged: 'No workspace path changes to save.',
+      workspacePathsSaveFailed: 'Saving workspace paths failed. See the message at the top for the reason.',
       remotePrefix: 'Remote path prefix',
       localPrefix: 'Local path prefix',
       remotePrefixPlaceholder: 'For example C:/Users/Me/Projects',
@@ -292,6 +340,34 @@ window.__ModuleLoader__.load({
       authMissingClient: 'هیچ Client ID برای OAuth App پیکربندی نشده است. برای ورود یکی وارد کنید.',
       authDeviceCode: 'شروع ورود گیت‌هاب ممکن نشد. Client ID را بررسی و دوباره تلاش کنید.',
       repoRequired: 'ابتدا یک مخزن خصوصی متصل لازم است.',
+      pluginUpdateTitle: 'نسخهٔ افزونه',
+      pluginUpdateHint: 'نسخهٔ در حال اجرای همگام‌سازی گیت‌هاب را با آخرین انتشار عمومی مقایسه می‌کند. DSH ممکن است هنگام به‌روزرسانی این افزونه را لحظه‌ای متوقف و دوباره بارگذاری کند.',
+      pluginUpdateInstalled: 'نسخهٔ در حال اجرا',
+      pluginUpdateLatest: 'آخرین انتشار',
+      pluginUpdateCheck: 'بررسی به‌روزرسانی',
+      pluginUpdateChecking: 'در حال بررسی…',
+      pluginUpdateUpdate: 'به‌روزرسانی به {version}',
+      pluginUpdateUpdating: 'در حال به‌روزرسانی…',
+      pluginUpdateUpToDate: 'از آخرین نسخه استفاده می‌کنید.',
+      pluginUpdateAvailable: 'نسخهٔ {version} موجود است.',
+      pluginUpdateBadge: 'به‌روزرسانی موجود است',
+      pluginUpdateAhead: 'این نسخهٔ توسعه‌ای از آخرین انتشار ({version}) جدیدتر است.',
+      pluginUpdateCheckFailed: 'بررسی گیت‌هاب ممکن نشد: {reason}',
+      pluginUpdateLocal: 'این نسخه از یک checkout محلی نصب شده است؛ به‌روزرسانی خودکار ممکن نیست. checkout را به‌روز و DSH را دوباره شروع کنید.',
+      pluginUpdateManagerUnavailable: 'مدیر افزونهٔ DSH در این پروفایل در دسترس نیست؛ به‌صورت دستی به‌روز کنید.',
+      pluginUpdateBundleNotFound: 'DSH این افزونه را به‌عنوان bundle پروفایل مدیریت نمی‌کند؛ به‌صورت دستی به‌روز کنید.',
+      pluginUpdateSourceUnavailable: 'DSH منبع نصب را گزارش نکرد؛ به‌صورت دستی به‌روز کنید.',
+      pluginUpdateAssetMissing: 'آخرین انتشار بستهٔ tgz افزونه را ندارد.',
+      pluginUpdateRestartNeeded: 'نسخهٔ جدیدتر از قبل نصب شده است؛ برای استفاده DSH را دوباره شروع کنید.',
+      pluginUpdateAlreadyRunning: 'یک به‌روزرسانی افزونه در حال اجراست.',
+      pluginUpdateVersionUnavailable: 'نسخهٔ نصب‌شده خوانده نشد.',
+      pluginUpdateOpenRelease: 'باز کردن انتشار',
+      pluginUpdateRunning: 'به‌روزرسانی افزونه به {version}…',
+      pluginUpdateApplied: 'افزونه به {version} به‌روز شد. پنجره در حال بارگذاری مجدد است…',
+      pluginUpdateRestart: 'افزونه به {version} به‌روز شد. برای اتمام DSH را دوباره شروع کنید.',
+      pluginUpdateFailed: 'به‌روزرسانی افزونه ناموفق بود: {reason}',
+      pluginUpdateCancelled: 'به‌روزرسانی افزونه لغو شد.',
+      pluginUpdateUnknown: 'به‌روزرسانی نتیجه‌ای گزارش نکرد. صفحهٔ Plugins را بررسی یا DSH را دوباره شروع کنید.',
 
       repo: 'مخزن خصوصی',
       repoConnected: 'متصل',
@@ -370,7 +446,27 @@ window.__ModuleLoader__.load({
       guideOAuthLink: 'ساخت OAuth App',
       guideDocsHint: 'راهنمای کامل: docs/GITHUB-ACCESS.fa.md (فارسی) و docs/GITHUB-ACCESS.md (English).',
       workspacePathsTitle: 'نقشه مسیر فضاهای کاری',
-      workspacePathsHint: 'در دو رایانه، فضاهای کاری با شناسه، نشست‌های مشترک، عنوان و نام پوشه، یا پیشوندی که از یک فضای کاری منطبق به دست می‌آید تطبیق داده می‌شوند. اگر ریشه پروژه‌ها متفاوت است و چیزی تشخیص داده نشد، یک قاعده اضافه کنید. قاعده‌ها فقط مخصوص این دستگاه‌اند و هرگز به مخزن فرستاده نمی‌شوند. دریافت تغییری در فهرست فضاهای کاری نیازمند راه‌اندازی مجدد DSH است.',
+      workspacePathsHint: 'فضاهای کاری منتشرشده توسط دستگاه اول همراه با مسیر اولیه در زیر آمده‌اند. برای هر موردی که هنوز مسیر ندارد، پوشهٔ محلی را وارد کنید. نقشه‌ها فقط مخصوص این دستگاه‌اند؛ مخزن فهرست کامل را در storages/workspace-catalog.json نگه می‌دارد. دریافت تغییری در فهرست فضاهای کاری نیازمند راه‌اندازی مجدد DSH است.',
+      workspacePrefixRulesTitle: 'قاعده‌های پیشوند (اختیاری)',
+      workspacePrefixRulesHint: 'قاعدهٔ پیشوند یک ریشهٔ پروژهٔ راه دور را به یک ریشهٔ محلی نگاشت می‌کند و وقتی چند فضای کاری یک ریشهٔ مشترک دارند مفید است. برای جایگزینی یا اصلاح نقشه‌برداری خودکار، از یک قاعدهٔ دقیق‌تر استفاده کنید. قاعده‌ها فقط روی این دستگاه می‌مانند.',
+      workspaceListRefresh: 'به‌روزرسانی فهرست',
+      workspaceListLoading: 'در حال خواندن فضاهای کاری از گیت‌هاب…',
+      workspaceListUnavailable: 'برای بارگذاری فهرست فضاهای کاری، یک مخزن خصوصی متصل کنید.',
+      workspaceListNotReady: 'فهرست فضاهای کاری اکنون در دسترس نیست. پس از آماده‌شدن اتصال مخزن، دوباره به‌روزرسانی کنید.',
+      workspaceListEmpty: 'هنوز هیچ فضای کاری‌ای در مخزن ثبت نشده است. از دستگاه اول ارسال کنید تا فهرست ساخته شود.',
+      workspaceListError: 'خواندن فضاهای کاری مخزن ممکن نشد: {reason}',
+      workspaceNeedsLocalPath: 'به مسیر محلی نیاز دارد.',
+      workspaceMappedAutomatically: 'به‌صورت خودکار نقشه‌برداری شد. برای جایگزینی، یک قاعدهٔ پیشوند دقیق‌تر اضافه کنید.',
+      workspaceMappedLocally: 'به یک فضای کاری محلی موجود تطبیق داده شد. برای تغییر پوشه، خود آن فضای کاری DSH را ویرایش کنید.',
+      workspaceMappedByRule: 'با یک قاعدهٔ پیشوند نقشه‌برداری شد.',
+      workspaceRuleNeedsEdit: 'یک قاعدهٔ پیشوند با این فضای کاری منطبق است، اما مسیر نگاشت‌شده قابل استفاده نیست. قاعده را در بخش «قاعده‌های پیشوند» ویرایش کنید.',
+      workspaceLocalPathLabel: 'مسیر محلی',
+      workspaceLocalPathPlaceholder: 'D:/Projects/MyProject',
+      workspaceSavePaths: 'ذخیرهٔ مسیر فضاهای کاری',
+      workspacePathsSaving: 'در حال ذخیره…',
+      workspacePathsSaved: 'مسیر فضاهای کاری ذخیره شد.',
+      workspacePathsUnchanged: 'تغییری برای ذخیرهٔ مسیر فضاهای کاری نیست.',
+      workspacePathsSaveFailed: 'ذخیرهٔ مسیر فضاهای کاری ناموفق بود. دلیل را در پیام بالای صفحه ببینید.',
       remotePrefix: 'پیشوند مسیر راه دور',
       localPrefix: 'پیشوند مسیر محلی',
       remotePrefixPlaceholder: 'مثلاً C:/Users/Me/Projects',
@@ -815,6 +911,13 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null)
       const [notice, setNotice] = useState(null)
       const [issues, setIssues] = useState(null)
+      const [pluginUpdateInfo, setPluginUpdateInfo] = useState(null)
+      const [pluginUpdateCheckBusy, setPluginUpdateCheckBusy] = useState(false)
+      const [pluginUpdateState, setPluginUpdateState] = useState(null)
+      const [workspaceMapping, setWorkspaceMapping] = useState(null)
+      const [workspaceDrafts, setWorkspaceDrafts] = useState({})
+      const [workspaceLoading, setWorkspaceLoading] = useState(null)
+      const [workspaceSaveError, setWorkspaceSaveError] = useState(null)
       const [busy, setBusy] = useState(null)
       const [plan, setPlan] = useState(null)
       const [backups, setBackups] = useState(null)
@@ -832,6 +935,8 @@ window.__ModuleLoader__.load({
       const seeded = useRef(false)
       const mounted = useRef(true)
       const pollRun = useRef(0)
+      const updatePoll = useRef(0)
+      const workspaceRequest = useRef(0)
 
       useEffect(() => {
         if (typeof props.subscribeLocale !== 'function') return undefined
@@ -843,6 +948,7 @@ window.__ModuleLoader__.load({
         return () => {
           mounted.current = false
           pollRun.current += 1
+          updatePoll.current += 1
         }
       }, [])
 
@@ -864,6 +970,238 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         void refresh()
       }, [refresh])
+
+      const checkPluginUpdate = useCallback(
+        async (refresh = false) => {
+          if (!mounted.current) return null
+          setPluginUpdateCheckBusy(true)
+          try {
+            const value = await call('/plugin/update-check', { refresh }, t)
+            if (mounted.current) {
+              setPluginUpdateInfo(value)
+              setPluginUpdateState(value?.updateRunning === true ? (value.updateState ?? null) : null)
+            }
+            return value
+          } catch (failure) {
+            if (mounted.current) {
+              setPluginUpdateInfo((previous) => ({
+                error: failure?.message ?? String(failure),
+                currentVersion: previous?.currentVersion ?? null,
+                latest: null,
+                updateAvailable: false,
+                aheadOfRelease: false,
+                canUpdate: false,
+                updateReason: 'check-failed',
+                updateRunning: false,
+                installed: previous?.installed ?? {},
+              }))
+            }
+            return null
+          } finally {
+            if (mounted.current) setPluginUpdateCheckBusy(false)
+          }
+        },
+        [t],
+      )
+
+      useEffect(() => {
+        void checkPluginUpdate(false)
+      }, [checkPluginUpdate])
+
+      const startPluginUpdate = useCallback(async () => {
+        if (busy !== null || pluginUpdateCheckBusy) return
+        setError(null)
+        setNotice(null)
+        setBusy('plugin-update')
+        try {
+          const value = await call('/plugin/update', {}, t)
+          if (value?.started !== true) {
+            if (mounted.current) setBusy(null)
+            return
+          }
+          if (mounted.current) {
+            setPluginUpdateState(
+              value.state ?? { status: 'running', targetVersion: value.targetVersion, mode: value.mode },
+            )
+          }
+          const generation = ++updatePoll.current
+          void (async () => {
+            for (let attempt = 0; attempt < 300; attempt++) {
+              await new Promise((resolve) => setTimeout(resolve, 1000))
+              if (!mounted.current || updatePoll.current !== generation) return
+              let payload
+              try {
+                const response = await fetch(`${ROUTE}/plugin/update-status`, {
+                  headers: { accept: 'application/json' },
+                })
+                if (!response.ok) continue
+                payload = await response.json()
+              } catch {
+                // HMR can replace this plugin for a moment while the update installs.
+                continue
+              }
+              const state = payload?.state
+              if (payload?.ok !== true || state === null || state === undefined) continue
+              setPluginUpdateState(state)
+              if (state.status === 'applied') {
+                setNotice(
+                  t('pluginUpdateApplied', {
+                    version: state.targetVersion ?? value.targetVersion ?? '',
+                  }),
+                )
+                setTimeout(() => {
+                  if (mounted.current) window.location.reload()
+                }, 2000)
+                return
+              }
+              if (state.status === 'restart-required') {
+                setBusy(null)
+                setNotice(
+                  t('pluginUpdateRestart', {
+                    version: state.targetVersion ?? value.targetVersion ?? '',
+                  }),
+                )
+                void checkPluginUpdate(false)
+                return
+              }
+              if (state.status === 'failed' || state.status === 'cancelled') {
+                setBusy(null)
+                setError(
+                  state.status === 'cancelled'
+                    ? t('pluginUpdateCancelled')
+                    : t('pluginUpdateFailed', { reason: state.error ?? '—' }),
+                )
+                void checkPluginUpdate(false)
+                return
+              }
+            }
+            if (mounted.current) {
+              setBusy(null)
+              setPluginUpdateState(null)
+              setError(t('pluginUpdateUnknown'))
+              void checkPluginUpdate(false)
+            }
+          })()
+        } catch (failure) {
+          if (mounted.current) {
+            setBusy(null)
+            setError(failure?.message ?? String(failure))
+          }
+        }
+      }, [busy, checkPluginUpdate, pluginUpdateCheckBusy, t])
+
+      // Resume watching an update that was already running when this panel
+      // mounted (for example after a tarball update replaced the plugin).
+      useEffect(() => {
+        if (pluginUpdateState?.status !== 'running' || busy === 'plugin-update') return undefined
+        let cancelled = false
+        let timer
+        let probes = 0
+        const schedule = (delay) => {
+          timer = setTimeout(() => void tick(), delay)
+        }
+        const tick = async () => {
+          if (cancelled || !mounted.current) return
+          let state
+          try {
+            const response = await fetch(`${ROUTE}/plugin/update-status`, {
+              headers: { accept: 'application/json' },
+            })
+            if (!response.ok) {
+              schedule(2000)
+              return
+            }
+            const payload = await response.json()
+            if (payload?.ok !== true) {
+              schedule(2000)
+              return
+            }
+            state = payload.state
+          } catch {
+            // HMR can replace this plugin for a moment while the install runs.
+            schedule(2000)
+            return
+          }
+          if (cancelled || !mounted.current) return
+          if (state === null || state === undefined || state.status === 'running') {
+            probes += 1
+            if (probes % 15 === 0) void checkPluginUpdate(false)
+            schedule(2000)
+            return
+          }
+          setPluginUpdateState(state)
+          const version = state.targetVersion ?? pluginUpdateState.targetVersion ?? ''
+          if (state.status === 'applied') {
+            setNotice(t('pluginUpdateApplied', { version }))
+            setTimeout(() => {
+              if (mounted.current) window.location.reload()
+            }, 2000)
+            return
+          }
+          if (state.status === 'restart-required') {
+            setNotice(t('pluginUpdateRestart', { version }))
+            void checkPluginUpdate(false)
+            return
+          }
+          if (state.status === 'failed' || state.status === 'cancelled') {
+            setError(
+              state.status === 'cancelled'
+                ? t('pluginUpdateCancelled')
+                : t('pluginUpdateFailed', { reason: state.error ?? '—' }),
+            )
+            void checkPluginUpdate(false)
+            return
+          }
+          schedule(2000)
+        }
+        schedule(2000)
+        return () => {
+          cancelled = true
+          clearTimeout(timer)
+        }
+      }, [busy, checkPluginUpdate, pluginUpdateState?.status, pluginUpdateState?.targetVersion, t])
+
+      const loadWorkspaceMapping = useCallback(async () => {
+        if (!mounted.current) return
+        const request = ++workspaceRequest.current
+        setWorkspaceLoading('loading')
+        try {
+          const value = await call('/workspace-mapping', undefined, t)
+          if (!mounted.current || workspaceRequest.current !== request) return
+          setWorkspaceMapping(value)
+          setWorkspaceSaveError(null)
+          setWorkspaceDrafts((previous) => {
+            const next = {}
+            for (const workspace of value.workspaces ?? []) {
+              const key = workspace.id
+              next[key] = Object.prototype.hasOwnProperty.call(previous, key)
+                ? previous[key]
+                : workspace.editable === true
+                  ? workspace.localPath ?? ''
+                  : ''
+            }
+            return next
+          })
+        } catch (failure) {
+          if (!mounted.current || workspaceRequest.current !== request) return
+          setWorkspaceMapping({ error: failure?.message ?? String(failure), workspaces: [] })
+        } finally {
+          if (mounted.current && workspaceRequest.current === request) setWorkspaceLoading(null)
+        }
+      }, [t])
+
+      useEffect(() => {
+        if (status === null) return
+        if (status.remote?.exists !== true || status.remote?.private !== true) return
+        void loadWorkspaceMapping()
+      }, [
+        loadWorkspaceMapping,
+        status?.preferences?.lastSyncAt,
+        status?.preferences?.repo,
+        status?.remote?.commit,
+        status?.remote?.exists,
+        status?.remote?.private,
+      ])
 
       useEffect(() => {
         if (!status?.credential?.present) {
@@ -950,19 +1288,52 @@ window.__ModuleLoader__.load({
           if (value !== null) {
             setRuleFrom('')
             setRuleTo('')
+            void loadWorkspaceMapping()
           }
         })
-      }, [ruleFrom, ruleTo, savePreferences, status, t])
+      }, [loadWorkspaceMapping, ruleFrom, ruleTo, savePreferences, status, t])
 
       const removeMappingRule = useCallback(
         (removed) => {
           const rules = (status?.preferences?.workspacePathRules ?? []).filter(
             (rule) => !(rule.from === removed.from && rule.to === removed.to),
           )
-          void savePreferences({ workspacePathRules: rules }, () => t('pathRuleRemoved'))
+          void savePreferences({ workspacePathRules: rules }, () => t('pathRuleRemoved')).then((value) => {
+            if (value !== null) void loadWorkspaceMapping()
+          })
         },
-        [savePreferences, status, t],
+        [loadWorkspaceMapping, savePreferences, status, t],
       )
+
+      const saveWorkspacePaths = useCallback(async () => {
+        const workspaces = workspaceMapping?.workspaces ?? []
+        const changed = workspaces.filter((workspace) => {
+          if (workspace.editable !== true) return false
+          return String(workspaceDrafts[workspace.id] ?? '').trim() !== String(workspace.localPath ?? '').trim()
+        })
+        if (changed.length === 0) {
+          setNotice(t('workspacePathsUnchanged'))
+          return
+        }
+        let rules = [...(status?.preferences?.workspacePathRules ?? [])]
+        for (const workspace of changed) {
+          const value = String(workspaceDrafts[workspace.id] ?? '').trim()
+          rules = rules.filter((rule) => rule.from !== workspace.remotePath)
+          if (value !== '') rules.push({ from: workspace.remotePath, to: value, manual: true })
+        }
+        setWorkspaceLoading('saving')
+        setWorkspaceSaveError(null)
+        try {
+          const value = await savePreferences({ workspacePathRules: rules }, () => t('workspacePathsSaved'))
+          if (value === null) {
+            if (mounted.current) setWorkspaceSaveError(t('workspacePathsSaveFailed'))
+          } else {
+            await loadWorkspaceMapping()
+          }
+        } finally {
+          if (mounted.current) setWorkspaceLoading(null)
+        }
+      }, [loadWorkspaceMapping, savePreferences, status, t, workspaceDrafts, workspaceMapping])
 
       const toggleSection = useCallback(
         (key, next) => {
@@ -1656,6 +2027,200 @@ window.__ModuleLoader__.load({
                 ),
               )
 
+      const currentPluginVersion = pluginUpdateInfo?.currentVersion ?? status.version ?? null
+      const latestPluginVersion = pluginUpdateInfo?.latest ?? null
+      const updateReasonKeys = {
+        'local-install': 'pluginUpdateLocal',
+        'bundle-not-found': 'pluginUpdateBundleNotFound',
+        'source-unavailable': 'pluginUpdateSourceUnavailable',
+        'asset-missing': 'pluginUpdateAssetMissing',
+        'restart-required': 'pluginUpdateRestartNeeded',
+        'already-running': 'pluginUpdateAlreadyRunning',
+        'manager-unavailable': 'pluginUpdateManagerUnavailable',
+        'version-unavailable': 'pluginUpdateVersionUnavailable',
+      }
+      const updateReasonKey = updateReasonKeys[pluginUpdateInfo?.updateReason] ?? null
+      const updateReasonText = updateReasonKey === null ? null : t(updateReasonKey)
+      let pluginUpdateMessage = null
+      if (pluginUpdateCheckBusy) pluginUpdateMessage = t('pluginUpdateChecking')
+      else if (pluginUpdateInfo?.error) pluginUpdateMessage = t('pluginUpdateCheckFailed', { reason: pluginUpdateInfo.error })
+      else if (latestPluginVersion !== null) {
+        pluginUpdateMessage = currentPluginVersion === null
+          ? t('pluginUpdateVersionUnavailable')
+          : pluginUpdateInfo?.updateAvailable === true
+            ? t('pluginUpdateAvailable', { version: latestPluginVersion.version })
+            : pluginUpdateInfo?.aheadOfRelease === true
+              ? t('pluginUpdateAhead', { version: latestPluginVersion.version })
+              : t('pluginUpdateUpToDate')
+      }
+      const pluginUpdateRunning = pluginUpdateState?.status === 'running' || busy === 'plugin-update'
+      const pluginUpdateTargetVersion = pluginUpdateState?.targetVersion ?? latestPluginVersion?.version ?? ''
+      const pluginUpdateCard = h(
+        'section',
+        { className: 'ghs-card' },
+        h(
+          'div',
+          { className: 'ghs-card-head' },
+          h('h3', { className: 'ghs-card-title' }, t('pluginUpdateTitle')),
+          pluginUpdateInfo?.updateAvailable === true
+            ? h(Badge, { tone: 'ghs-badge-warn' }, t('pluginUpdateBadge'))
+            : null,
+        ),
+        h('p', { className: 'ghs-hint' }, t('pluginUpdateHint')),
+        h(
+          'div',
+          { className: 'ghs-grid' },
+          h(Stat, {
+            label: t('pluginUpdateInstalled'),
+            value: currentPluginVersion === null ? t('notAvailable') : `v${currentPluginVersion}`,
+          }),
+          h(Stat, {
+            label: t('pluginUpdateLatest'),
+            value: latestPluginVersion === null ? t('notAvailable') : `v${latestPluginVersion.version}`,
+          }),
+        ),
+        pluginUpdateRunning
+          ? h(
+              'p',
+              { className: 'ghs-hint', role: 'status', 'aria-live': 'polite' },
+              t('pluginUpdateRunning', { version: pluginUpdateTargetVersion }),
+            )
+          : pluginUpdateMessage === null
+            ? null
+            : h(
+                'p',
+                {
+                  className: 'ghs-hint',
+                  role: pluginUpdateInfo?.error ? 'alert' : 'status',
+                  'aria-live': 'polite',
+                },
+                pluginUpdateMessage,
+              ),
+        !pluginUpdateRunning
+          && pluginUpdateInfo?.updateAvailable === true
+          && pluginUpdateInfo?.canUpdate === false
+          && updateReasonText !== null
+          ? h('p', { className: 'ghs-hint' }, updateReasonText)
+          : null,
+        h(
+          'div',
+          { className: 'ghs-row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'ghs-btn',
+              disabled: busy !== null || pluginUpdateCheckBusy,
+              onClick: () => void checkPluginUpdate(true),
+            },
+            pluginUpdateCheckBusy ? t('pluginUpdateChecking') : t('pluginUpdateCheck'),
+          ),
+          pluginUpdateInfo?.canUpdate === true && !pluginUpdateRunning
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ghs-btn ghs-btn-primary',
+                  disabled: busy !== null || pluginUpdateCheckBusy,
+                  onClick: () => void startPluginUpdate(),
+                },
+                t('pluginUpdateUpdate', { version: latestPluginVersion?.version ?? '' }),
+              )
+            : null,
+          latestPluginVersion?.htmlUrl !== undefined && latestPluginVersion?.htmlUrl !== null
+            ? h(
+                'a',
+                {
+                  className: 'ghs-link',
+                  href: latestPluginVersion.htmlUrl,
+                  target: '_blank',
+                  rel: 'noreferrer',
+                },
+                t('pluginUpdateOpenRelease'),
+              )
+            : null,
+        ),
+      )
+
+      const workspaceItems = workspaceMapping?.workspaces ?? []
+      const prefixRules = preferences.workspacePathRules ?? []
+      const editableWorkspaceCount = workspaceItems.filter((workspace) => workspace.editable === true).length
+      const hasWorkspaceChanges = workspaceItems.some(
+        (workspace) =>
+          workspace.editable === true
+          && String(workspaceDrafts[workspace.id] ?? '').trim() !== String(workspace.localPath ?? '').trim(),
+      )
+      const workspaceListBlock = !remoteReady
+        ? h(
+            'p',
+            { className: 'ghs-hint' },
+            repoSpec === '' || !hasCredential || remotePublic
+              ? t('workspaceListUnavailable')
+              : t('workspaceListNotReady'),
+          )
+        : workspaceMapping === null
+          ? h('p', { className: 'ghs-hint' }, t('workspaceListLoading'))
+          : workspaceMapping.error !== undefined && workspaceMapping.error !== null
+            ? h(
+                'div',
+                { className: 'ghs-notice ghs-notice-bad', role: 'alert' },
+                t('workspaceListError', { reason: workspaceMapping.error }),
+              )
+            : workspaceItems.length === 0
+              ? h('p', { className: 'ghs-hint' }, t('workspaceListEmpty'))
+              : h(
+                  'div',
+                  { className: 'ghs-list ghs-scroll' },
+                  ...workspaceItems.map((workspace) => {
+                    const editable = workspace.editable === true
+                    const draft = workspaceDrafts[workspace.id] ?? ''
+                    const localMatch = ['id', 'sessions', 'path', 'title-and-folder'].includes(workspace.how)
+                    const mappingNote = workspace.resolved !== true
+                      ? workspace.pathRule === true
+                        ? t('workspaceRuleNeedsEdit')
+                        : t('workspaceNeedsLocalPath')
+                      : localMatch
+                        ? t('workspaceMappedLocally')
+                        : workspace.pathRule === true
+                          ? t('workspaceMappedByRule')
+                          : t('workspaceMappedAutomatically')
+                    return h(
+                      'div',
+                      { className: 'ghs-item', key: workspace.id },
+                      h(
+                        'div',
+                        { className: 'ghs-item-main' },
+                        h('span', { className: 'ghs-item-title' }, workspace.title || workspace.id),
+                        h('span', { className: 'ghs-item-note ghs-mono', dir: 'ltr' }, workspace.remotePath),
+                        h('span', { className: 'ghs-item-note' }, mappingNote),
+                      ),
+                      h(
+                        'div',
+                        { className: 'ghs-item-side' },
+                        editable
+                          ? h('input', {
+                              className: 'ghs-input ghs-code',
+                              value: draft,
+                              spellCheck: false,
+                              placeholder: t('workspaceLocalPathPlaceholder'),
+                              'aria-label': `${t('workspaceLocalPathLabel')}: ${workspace.title || workspace.id}`,
+                              disabled: busy !== null || workspaceLoading !== null,
+                              onChange: (event) => {
+                                const next = event.target.value
+                                setWorkspaceSaveError(null)
+                                setWorkspaceDrafts((previous) => ({ ...previous, [workspace.id]: next }))
+                              },
+                            })
+                          : h(
+                              'span',
+                              { className: 'ghs-hint ghs-mono', dir: 'ltr' },
+                              workspace.localPath ?? t('notAvailable'),
+                            ),
+                      ),
+                    )
+                  }),
+                )
+
       const repoError = typeof remote.error === 'string' && remote.error !== '' && repoSpec !== '' ? remote.error : null
 
       return h(
@@ -1685,8 +2250,9 @@ window.__ModuleLoader__.load({
                     'ul',
                     { className: 'ghs-issue-list' },
                     ...issues.items.map((item, index) => h('li', { key: `issue-${index}` }, item)),
-                  ),
+              ),
             ),
+        pluginUpdateCard,
 
         h(
           'section',
@@ -1840,14 +2406,46 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'ghs-card-head' },
             h('h3', { className: 'ghs-card-title' }, t('workspacePathsTitle')),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'ghs-btn ghs-btn-quiet',
+                disabled: busy !== null || workspaceLoading !== null || !remoteReady,
+                onClick: () => void loadWorkspaceMapping(),
+              },
+              workspaceLoading === 'loading' ? t('workspaceListLoading') : t('workspaceListRefresh'),
+            ),
           ),
           h('p', { className: 'ghs-hint' }, t('workspacePathsHint')),
-          (preferences.workspacePathRules ?? []).length === 0
+          workspaceListBlock,
+          remoteReady && editableWorkspaceCount > 0
+            ? h(
+                'div',
+                { className: 'ghs-row' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ghs-btn ghs-btn-primary',
+                    disabled: busy !== null || workspaceLoading !== null || !hasWorkspaceChanges,
+                    onClick: () => void saveWorkspacePaths(),
+                  },
+                  workspaceLoading === 'saving' ? t('workspacePathsSaving') : t('workspaceSavePaths'),
+                ),
+              )
+            : null,
+          workspaceSaveError === null
+            ? null
+            : h('div', { className: 'ghs-notice ghs-notice-bad', role: 'alert' }, workspaceSaveError),
+          h('p', { className: 'ghs-label' }, t('workspacePrefixRulesTitle')),
+          h('p', { className: 'ghs-hint' }, t('workspacePrefixRulesHint')),
+          prefixRules.length === 0
             ? h('p', { className: 'ghs-empty' }, t('noPathRules'))
             : h(
                 'div',
                 { className: 'ghs-list ghs-scroll' },
-                ...(preferences.workspacePathRules ?? []).map((rule) =>
+                ...prefixRules.map((rule) =>
                   h(ListItem, {
                     key: `${rule.from}\u0000${rule.to}`,
                     title: `${rule.from} → ${rule.to}`,

@@ -7,9 +7,11 @@
  */
 
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+
+const PACKAGE_VERSION = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8')).version
 
 const home = await mkdtemp(join(tmpdir(), 'dsh-github-sync-host-'))
 await mkdir(join(home, 'storages'), { recursive: true })
@@ -27,7 +29,7 @@ process.env.PATH = join(home, 'empty-bin')
 delete process.env.GITHUB_TOKEN
 delete process.env.GH_TOKEN
 
-const state = { privateRepository: true }
+const state = { privateRepository: true, releaseVersion: PACKAGE_VERSION }
 
 /** A tiny real Response-based fake for the GitHub endpoints the test exercises. */
 globalThis.fetch = async (url, init = {}) => {
@@ -39,6 +41,21 @@ globalThis.fetch = async (url, init = {}) => {
       status,
       headers: { 'content-type': 'application/json', ...extra },
     })
+  if (parsed.hostname === 'api.github.com' && parsed.pathname === '/repos/mosimos906/DeepSeekHarnessSyncOnGithub/releases/latest') {
+    const version = state.releaseVersion
+    return json(200, {
+      tag_name: `v${version}`,
+      html_url: `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/tag/v${version}`,
+      published_at: '2026-12-20T10:00:00Z',
+      assets: [
+        {
+          name: `dsh-github-sync-${version}.tgz`,
+          browser_download_url: `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v${version}/dsh-github-sync-${version}.tgz`,
+          size: 128000,
+        },
+      ],
+    })
+  }
   if (!String(authorization).startsWith('Bearer ')) return json(401, { message: 'Requires authentication' })
   if (parsed.pathname === '/user') return json(200, { login: 'alice', name: 'Alice Example' })
   if (parsed.pathname === '/repos/alice/vault') {
@@ -63,6 +80,72 @@ const credentials = new Map()
 const cleanups = []
 let tool
 
+const pluginManagerState = {
+  bundle: {
+    name: 'dsh-github-sync',
+    version: PACKAGE_VERSION,
+    source: 'link:E:/plugins/dsh-github-sync',
+    update: undefined,
+    enabled: true,
+    installed: true,
+  },
+  installs: [],
+  removals: [],
+  installed: true,
+  hmrAlreadyInstalled: false,
+  failTargetInstall: false,
+}
+
+const pluginManagerService = {
+  async listBundles(options) {
+    if (Array.isArray(options?.names) && !options.names.includes('dsh-github-sync')) return []
+    return [{ ...pluginManagerState.bundle }]
+  },
+  async installBundle(spec, options) {
+    pluginManagerState.installs.push({ spec, options })
+    if (pluginManagerState.hmrAlreadyInstalled && pluginManagerState.installed) {
+      return {
+        changed: false,
+        application: 'failed',
+        stage: 'install',
+        target: 'dsh-github-sync',
+        error: { code: 'already-installed', diagnostic: 'dsh-github-sync is already installed.' },
+      }
+    }
+    if (pluginManagerState.failTargetInstall && pluginManagerState.installed === false) {
+      pluginManagerState.failTargetInstall = false
+      return {
+        changed: false,
+        application: 'failed',
+        stage: 'install',
+        target: 'dsh-github-sync',
+        error: { code: 'operation-error', diagnostic: 'simulated target installation failure' },
+      }
+    }
+    pluginManagerState.installed = true
+    return {
+      changed: true,
+      application: 'applied',
+      stage: 'enable',
+      target: 'dsh-github-sync',
+      bundle: 'dsh-github-sync',
+      version: options?.expected?.version,
+      warnings: [],
+    }
+  },
+  async removeBundle(name) {
+    pluginManagerState.removals.push(name)
+    pluginManagerState.installed = false
+    return {
+      changed: true,
+      application: 'applied',
+      stage: 'remove',
+      target: name,
+      warnings: [],
+    }
+  },
+}
+
 const credentialsService = {
   async resolve(ref) {
     const value = credentials.get(ref)
@@ -85,6 +168,8 @@ const ctx = {
         return { list: () => [] }
       case 'sessions':
         return { list: () => [] }
+      case 'pluginManager':
+        return pluginManagerService
       default:
         return undefined
     }
@@ -165,6 +250,17 @@ function invoke(suffix, options = {}) {
   })
 }
 
+async function waitForPluginUpdate(timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const response = await invoke('/plugin/update-status', { method: 'GET' })
+    const value = response.json?.state
+    if (response.status === 200 && value !== null && value !== undefined && value.status !== 'running') return value
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error('The plugin update did not settle.')
+}
+
 const results = []
 async function check(name, fn) {
   try {
@@ -178,10 +274,14 @@ async function check(name, fn) {
 }
 
 await check('registers the complete route table and the sync_station tool', async () => {
-  assert.equal(routes.size, 15)
+  assert.equal(routes.size, 19)
   assert.ok(routes.has('/plugins/dsh-github-sync/status'))
   assert.ok(routes.has('/plugins/dsh-github-sync/token'))
   assert.ok(routes.has('/plugins/dsh-github-sync/create-repo'))
+  assert.ok(routes.has('/plugins/dsh-github-sync/workspace-mapping'))
+  assert.ok(routes.has('/plugins/dsh-github-sync/plugin/update-check'))
+  assert.ok(routes.has('/plugins/dsh-github-sync/plugin/update'))
+  assert.ok(routes.has('/plugins/dsh-github-sync/plugin/update-status'))
   assert.equal(tool.name, 'sync_station')
   assert.deepEqual(tool.parameters.required, ['action'])
 })
@@ -194,6 +294,7 @@ await check('starts without a repository or a credential', async () => {
   assert.equal(response.json.credential.present, false)
   assert.equal(response.json.preferences.repo, '')
   assert.equal(response.json.preferences.schedule.timeZone, null)
+  assert.equal(response.json.version, PACKAGE_VERSION)
 })
 
 await check('normalizes a copied GitHub URL and persists switches', async () => {
@@ -254,6 +355,111 @@ await check('reports the repository as connected once a token can read it', asyn
   assert.equal(response.json.remote.manifest, null)
   assert.equal(response.json.credential.present, true)
   assert.equal(response.json.credential.source, 'credential:GITHUB_TOKEN')
+})
+
+await check('shows the plugin version and serves the workspace mapping feed', async () => {
+  const status = await invoke('/status', { method: 'GET' })
+  assert.equal(status.json.version, PACKAGE_VERSION)
+  const mapping = await invoke('/workspace-mapping', { method: 'GET' })
+  assert.equal(mapping.status, 200)
+  assert.equal(mapping.json.ok, true)
+  assert.deepEqual(mapping.json.workspaces, [])
+  assert.equal(mapping.json.catalogPath, 'storages/workspace-catalog.json')
+})
+
+await check('checks the public release and refuses local self-update', async () => {
+  const fresh = await invoke('/plugin/update-check', { body: { refresh: true } })
+  assert.equal(fresh.status, 200)
+  assert.equal(fresh.json.currentVersion, PACKAGE_VERSION)
+  assert.equal(fresh.json.latest.version, PACKAGE_VERSION)
+  assert.equal(fresh.json.updateAvailable, false)
+  assert.equal(fresh.json.updateMode, 'local')
+  assert.equal(fresh.json.canUpdate, false)
+
+  state.releaseVersion = '9.9.9'
+  const available = await invoke('/plugin/update-check', { body: { refresh: true } })
+  assert.equal(available.json.updateAvailable, true)
+  assert.equal(available.json.canUpdate, false)
+  assert.equal(available.json.updateReason, 'local-install')
+  assert.equal(available.json.latest.assetUrl.endsWith('dsh-github-sync-9.9.9.tgz'), true)
+
+  const refused = await invoke('/plugin/update', { body: {} })
+  assert.equal(refused.status, 400)
+  assert.equal(refused.json.code, 'plugin-update-unavailable')
+  assert.equal(pluginManagerState.installs.length, 0)
+})
+
+await check('updates a release-tarball installation through the plugin manager', async () => {
+  pluginManagerState.bundle.source = 'https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.2.0/dsh-github-sync-1.2.0.tgz'
+  const available = await invoke('/plugin/update-check', { body: { refresh: true } })
+  assert.equal(available.json.canUpdate, true)
+  assert.equal(available.json.updateMode, 'tarball')
+
+  const started = await invoke('/plugin/update', { body: {} })
+  assert.equal(started.status, 200)
+  assert.equal(started.json.started, true)
+  const final = await waitForPluginUpdate()
+  assert.equal(final.status, 'applied')
+  assert.equal(final.targetVersion, '9.9.9')
+  assert.equal(pluginManagerState.installs.length, 1)
+  assert.equal(pluginManagerState.installs[0].spec.endsWith('dsh-github-sync-9.9.9.tgz'), true)
+  assert.deepEqual(pluginManagerState.installs[0].options.expected, {
+    name: 'dsh-github-sync',
+    version: '9.9.9',
+  })
+
+  state.releaseVersion = PACKAGE_VERSION
+  pluginManagerState.bundle.source = 'link:E:/plugins/dsh-github-sync'
+})
+
+await check('updates a tarball installation when HMR refuses an in-place install', async () => {
+  const previousSource = 'https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.2.0/dsh-github-sync-1.2.0.tgz'
+  state.releaseVersion = '9.9.9'
+  pluginManagerState.bundle.source = previousSource
+  pluginManagerState.installed = true
+  pluginManagerState.hmrAlreadyInstalled = true
+  pluginManagerState.failTargetInstall = false
+  pluginManagerState.installs.length = 0
+  pluginManagerState.removals.length = 0
+
+  const started = await invoke('/plugin/update', { body: {} })
+  assert.equal(started.status, 200)
+  const final = await waitForPluginUpdate()
+  assert.equal(final.status, 'applied')
+  assert.deepEqual(pluginManagerState.removals, ['dsh-github-sync'])
+  assert.equal(pluginManagerState.installs.length, 2)
+  assert.equal(pluginManagerState.installs.every((entry) => entry.spec.endsWith('dsh-github-sync-9.9.9.tgz')), true)
+  assert.equal(pluginManagerState.installed, true)
+
+  state.releaseVersion = PACKAGE_VERSION
+  pluginManagerState.bundle.source = 'link:E:/plugins/dsh-github-sync'
+  pluginManagerState.hmrAlreadyInstalled = false
+})
+
+await check('restores the previous tarball when the replacement fails', async () => {
+  const previousSource = 'https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.2.0/dsh-github-sync-1.2.0.tgz'
+  state.releaseVersion = '9.9.9'
+  pluginManagerState.bundle.source = previousSource
+  pluginManagerState.installed = true
+  pluginManagerState.hmrAlreadyInstalled = true
+  pluginManagerState.failTargetInstall = true
+  pluginManagerState.installs.length = 0
+  pluginManagerState.removals.length = 0
+
+  const started = await invoke('/plugin/update', { body: {} })
+  assert.equal(started.status, 200)
+  const final = await waitForPluginUpdate()
+  assert.equal(final.status, 'failed')
+  assert.match(final.error, /simulated target installation failure/)
+  assert.deepEqual(pluginManagerState.removals, ['dsh-github-sync'])
+  assert.equal(pluginManagerState.installs.length, 3)
+  assert.equal(pluginManagerState.installs[2].spec, previousSource)
+  assert.equal(pluginManagerState.installed, true)
+
+  state.releaseVersion = PACKAGE_VERSION
+  pluginManagerState.bundle.source = 'link:E:/plugins/dsh-github-sync'
+  pluginManagerState.hmrAlreadyInstalled = false
+  pluginManagerState.failTargetInstall = false
 })
 
 await check('tool status returns lossless JSON and a readable summary', async () => {
