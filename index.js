@@ -1036,9 +1036,13 @@ export function apply(ctx, config = {}) {
       const chunkNote = (result.chunkedFiles ?? 0) > 0
         ? `; ${result.chunkedFiles} large file(s) stored as ${result.chunkCount} chunks`
         : ''
+      const verifiedNote = result.verified === true ? '; remote tree and branch head verified' : ''
+      const adaptiveNote = (result.adaptiveChunkRetries ?? 0) > 0
+        ? `; transport retried with ${result.adaptiveChunkRetries} smaller-chunk attempt(s)`
+        : ''
       return {
         ok: true,
-        summary: `Pushed: wrote ${result.writtenLogical?.length ?? result.written?.length ?? 0} files, skipped ${result.skippedLogical?.length ?? result.skipped?.length ?? 0} unchanged files, commit ${result.commit ?? '—'}${chunkNote}${warningNote}`,
+        summary: `Pushed: wrote ${result.writtenLogical?.length ?? result.written?.length ?? 0} files, skipped ${result.skippedLogical?.length ?? result.skipped?.length ?? 0} unchanged files, commit ${result.commit ?? '—'}${chunkNote}${verifiedNote}${adaptiveNote}${warningNote}`,
         result,
       }
     }
@@ -1266,7 +1270,7 @@ export function apply(ctx, config = {}) {
       const chunkNote = (result.chunkedFiles ?? 0) > 0
         ? `; ${result.chunkedFiles} large file(s) in ${result.chunkCount} chunks`
         : ''
-      logger(`${trigger === 'timer' ? 'Scheduled' : 'Turn-end'} auto-push: wrote ${result.writtenLogical?.length ?? result.written?.length ?? 0} files${chunkNote}${warningNote}`)
+      logger(`${trigger === 'timer' ? 'Scheduled' : 'Turn-end'} auto-push: wrote ${result.writtenLogical?.length ?? result.written?.length ?? 0} files, ${result.verified === true ? 'remote verified' : 'not verified'}${chunkNote}${warningNote}`)
       return result
     } catch (error) {
       logger(`${trigger === 'timer' ? 'Scheduled' : 'Turn-end'} auto-sync skipped: ${error?.message ?? error}`)
@@ -1367,6 +1371,7 @@ async function respond(req, res, handler, method) {
     const status = candidate >= 400 && candidate <= 599 ? candidate : 500
     const payload = { ok: false, error: error?.message ?? String(error) }
     if (typeof error?.code === 'string' && error.code !== '') payload.code = error.code
+    if (Array.isArray(error?.details)) payload.details = error.details
     json(res, status, payload)
   }
 }

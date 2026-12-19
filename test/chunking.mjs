@@ -15,9 +15,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { planSync, pullNow, pushNow } from '../lib/engine.js'
+import { BlobUploadError } from '../lib/github.js'
 import { scanLocalSessions } from '../lib/vault.js'
 import {
   CHUNK_MAGIC,
+  CHUNK_MIN_SIZE_BYTES,
   CHUNK_ROOT,
   CHUNK_SIZE_BYTES,
   CHUNK_THRESHOLD_BYTES,
@@ -39,15 +41,19 @@ async function check(name, fn) {
   }
 }
 
-function fakeVault() {
+function fakeVault(behavior = {}) {
   const blobs = new Map()
   const tree = new Map()
   const commits = []
+  let pushCalls = 0
   return {
     repo: 'owner/vault',
     branch: 'main',
     uploads: [],
     commits,
+    get pushCalls() {
+      return pushCalls
+    },
     async headTree() {
       return { commit: commits.at(-1)?.sha, entries: new Map(tree) }
     },
@@ -57,9 +63,14 @@ function fakeVault() {
       return value
     },
     async pushFiles(files, message, options = {}) {
+      pushCalls += 1
+      if (behavior.failBlobFirst === true && pushCalls === 1) {
+        throw new BlobUploadError(new TypeError('simulated network failure'), 'chunk', 1024)
+      }
       const written = []
       const skipped = []
       const removed = []
+      const dropped = new Set(behavior.dropPaths ?? [])
       for (const path of options.remove ?? []) {
         if (tree.delete(path)) removed.push(path)
       }
@@ -70,10 +81,11 @@ function fakeVault() {
           skipped.push(path)
           continue
         }
-        blobs.set(id, bytes)
-        tree.set(path, id)
         written.push(path)
         this.uploads.push({ path, bytes: bytes.length })
+        if (dropped.has(path)) continue
+        blobs.set(id, bytes)
+        tree.set(path, id)
       }
       if (written.length === 0 && removed.length === 0) {
         return { commit: commits.at(-1)?.sha ?? null, written, skipped, removed }
@@ -419,35 +431,110 @@ async function main() {
       assert.ok(missingSession.failed[0].reason.includes('missing from the repository tree'))
     })
 
-    await check('files that cannot be collected are returned as visible push warnings', async () => {
+    await check('files that cannot be collected stop the push before anything is uploaded', async () => {
       const home = await makeHome(root, 'warning-home')
       const remote = fakeVault()
+      await assert.rejects(
+        () => pushNow({
+          vault: remote,
+          home,
+          profile: 'desktop',
+          config: {
+            sections: {
+              sessions: false,
+              workspaces: false,
+              presets: false,
+              plugins: false,
+              prompt: true,
+              credentials: false,
+              attachments: false,
+            },
+          },
+        }),
+        (error) => error.code === 'push-incomplete'
+          && error.warnings.some((warning) => warning.includes('prompt-inject.md was not found')),
+      )
+      assert.equal(remote.pushCalls, 0)
+      assert.equal(remote.uploads.length, 0)
+      assert.equal(remote.commits.length, 0)
+    })
+
+    await check('a session directory with no log stops the push instead of being omitted', async () => {
+      const home = await makeHome(root, 'empty-session-home')
+      await mkdir(join(home, 'sessions', '--project--', 'empty-session'), { recursive: true })
+      const remote = fakeVault()
+      await assert.rejects(
+        () => pushNow({
+          vault: remote,
+          home,
+          profile: 'desktop',
+          config: SESSIONS_ONLY,
+          workspaceMapping: false,
+        }),
+        (error) => error.code === 'push-incomplete'
+          && error.warnings.some((warning) => warning.includes('empty-session') && warning.includes('no session log')),
+      )
+      assert.equal(remote.pushCalls, 0)
+      assert.equal(remote.commits.length, 0)
+    })
+
+    await check('a failed blob upload retries the push with smaller chunks', async () => {
+      const home = await makeHome(root, 'adaptive-home', { attachments: true })
+      await writeFile(join(home, 'attachments', 'adaptive.bin'), Buffer.alloc(4096, 0x5a))
+      const remote = fakeVault({ failBlobFirst: true })
       const result = await pushNow({
         vault: remote,
         home,
         profile: 'desktop',
-        config: {
-          sections: {
-            sessions: false,
-            workspaces: false,
-            presets: false,
-            plugins: false,
-            prompt: true,
-            credentials: false,
-            attachments: false,
-          },
-        },
+        config: ATTACHMENTS_ONLY,
+        chunkSize: 1024,
+        chunkThreshold: 1024,
+        minChunkSize: 512,
       })
-      assert.ok(
-        result.warnings.some((warning) => warning.includes('prompt-inject.md was not found')),
-        `expected a warning, got ${JSON.stringify(result.warnings)}`,
-      )
+      assert.equal(remote.pushCalls, 2, 'the failed transport attempt is retried')
+      assert.equal(result.adaptiveChunkRetries, 1)
+      assert.equal(result.chunkSize, 512)
+      assert.equal(result.manifest.chunking.chunkBytes, 512)
+      assert.equal(result.chunkedFiles, 1)
+      assert.equal(result.chunkCount, 8)
+      assert.equal(result.verified, true)
+
+      const commitsBefore = remote.commits.length
+      const stable = await pushNow({
+        vault: remote,
+        home,
+        profile: 'desktop',
+        config: ATTACHMENTS_ONLY,
+      })
+      assert.equal(stable.noChanges, true)
+      assert.equal(stable.chunkSize, 512, 'the next default push keeps the repository’s smaller chunk layout')
+      assert.equal(stable.chunkCount, 8)
+      assert.equal(remote.commits.length, commitsBefore, 'following the remote chunk size avoids a re-chunk commit')
     })
 
-    await check('chunk dimensions are far below both the old cap and the GitHub blob ceiling', async () => {
-      assert.ok(CHUNK_SIZE_BYTES > 0)
-      assert.ok(CHUNK_SIZE_BYTES <= 8 * 1024 * 1024)
-      assert.ok(CHUNK_THRESHOLD_BYTES <= 8 * 1024 * 1024)
+    await check('a push whose remote tree is missing a file is rejected', async () => {
+      const home = await makeHome(root, 'verify-home', { attachments: true })
+      await writeFile(join(home, 'attachments', 'must-exist.bin'), Buffer.from('the whole point of the push'))
+      const remote = fakeVault({ dropPaths: ['attachments/must-exist.bin'] })
+      await assert.rejects(
+        () => pushNow({
+          vault: remote,
+          home,
+          profile: 'desktop',
+          config: ATTACHMENTS_ONLY,
+          chunkSize: 1024,
+          chunkThreshold: 1024,
+        }),
+        (error) => error.code === 'push-verification' && /Remote verification failed/.test(error.message),
+      )
+      assert.equal(remote.pushCalls, 1)
+      assert.ok(remote.paths().includes('attachments/must-exist.bin') === false)
+    })
+
+    await check('chunk dimensions stay within the unstable-network budget', async () => {
+      assert.equal(CHUNK_SIZE_BYTES, 1024 * 1024)
+      assert.equal(CHUNK_THRESHOLD_BYTES, CHUNK_SIZE_BYTES)
+      assert.equal(CHUNK_MIN_SIZE_BYTES, 256 * 1024)
       assert.ok(CHUNK_ROOT.startsWith('.dsh-sync/'))
     })
   } finally {

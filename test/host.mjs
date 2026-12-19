@@ -357,6 +357,39 @@ await check('reports the repository as connected once a token can read it', asyn
   assert.equal(response.json.credential.source, 'credential:GITHUB_TOKEN')
 })
 
+await check('an incomplete push returns structured details and does not advance lastSyncAt', async () => {
+  const before = await invoke('/status', { method: 'GET' })
+  const originalSections = before.json.preferences.sections
+  try {
+    const configured = await invoke('/preferences', {
+      body: {
+        preferences: {
+          sections: {
+            sessions: false,
+            workspaces: false,
+            presets: false,
+            plugins: false,
+            prompt: true,
+            credentials: false,
+            attachments: false,
+          },
+        },
+      },
+    })
+    assert.equal(configured.status, 200)
+    const pushed = await invoke('/push', { body: {} })
+    assert.equal(pushed.status, 422)
+    assert.equal(pushed.json.code, 'push-incomplete')
+    assert.match(pushed.json.error, /selected item/)
+    assert.ok(Array.isArray(pushed.json.details))
+    assert.ok(pushed.json.details.some((item) => item.includes('prompt-inject.md was not found')))
+    const after = await invoke('/status', { method: 'GET' })
+    assert.equal(after.json.preferences.lastSyncAt, before.json.preferences.lastSyncAt)
+  } finally {
+    await invoke('/preferences', { body: { preferences: { sections: originalSections } } })
+  }
+})
+
 await check('shows the plugin version and serves the workspace mapping feed', async () => {
   const status = await invoke('/status', { method: 'GET' })
   assert.equal(status.json.version, PACKAGE_VERSION)

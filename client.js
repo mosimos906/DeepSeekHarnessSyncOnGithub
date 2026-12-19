@@ -215,7 +215,7 @@ window.__ModuleLoader__.load({
       passphrase: 'Credential encryption passphrase',
       passphraseNote: 'Only needed when API credentials are enabled. The passphrase is not saved; a credential-bearing push or pull stops before writing anything until it is entered.',
       passphrasePlaceholder: 'At least 8 characters, used only for this run',
-      lastSync: 'Last sync: {time} ({direction})',
+      lastSync: 'Last successful sync: {time} ({direction})',
       lastSyncPush: 'push',
       lastSyncPull: 'pull',
       diffTitle: 'Session differences',
@@ -290,12 +290,15 @@ window.__ModuleLoader__.load({
       conflictLocalizationError: "The session's project path could not be mapped to a local workspace. Create the matching local workspace or add a path rule, then resolve again.",
       invalidManifestError: 'The repository manifest could not be read. Nothing was installed.',
       credentialsPassphraseError: 'Credential sync needs its encryption passphrase. Enter it and try again; nothing was transferred.',
-      pushed: 'Pushed: {written} files written, {skipped} unchanged files skipped.',
+      pushedVerified: 'Push complete and verified: {written} files written, {skipped} unchanged files skipped.',
+      pushedAdaptive: 'The connection was interrupted; the push recovered automatically using {size} chunks.',
+      pushNotVerified: 'The server did not confirm remote verification, so this push is treated as incomplete. Preview and push again.',
+      pushIncompleteError: 'Push stopped before uploading anything because some selected items could not be collected. Fix the items below or disable their section, then push again.',
+      pushVerificationError: 'The remote repository did not match the files this push uploaded, so the push was not treated as complete. Check the items below and push again.',
       pushedNoChange: 'Nothing changed; no new commit was created.',
       pushedChunked: 'Large files: {files} stored as {chunks} chunks.',
       pulled: 'Pulled: {installed} installed, {staged} staged.',
       pulledFailed: 'Pulled: {installed} installed, {staged} staged, {failed} failed.',
-      pushWarnings: '{count} file(s) were not included in this push:',
       pullFailures: '{count} repository file(s) could not be installed:',
       repoCreated: 'Created private repository {repo}.',
       repoExists: 'The repository already exists: {repo}.',
@@ -489,7 +492,7 @@ window.__ModuleLoader__.load({
       passphrase: 'گذرواژه رمزگذاری اعتبارنامه‌ها',
       passphraseNote: 'فقط وقتی لازم است که همگام‌سازی اعتبارنامه‌های API فعال باشد. گذرواژه ذخیره نمی‌شود؛ ارسال یا دریافت حاوی اعتبارنامه تا واردکردن آن هیچ چیزی نمی‌نویسد.',
       passphrasePlaceholder: 'حداقل ۸ نویسه، فقط برای همین اجرا',
-      lastSync: 'آخرین همگام‌سازی: {time} ({direction})',
+      lastSync: 'آخرین همگام‌سازی موفق: {time} ({direction})',
       lastSyncPush: 'ارسال',
       lastSyncPull: 'دریافت',
       diffTitle: 'تفاوت‌های نشست‌ها',
@@ -564,12 +567,15 @@ window.__ModuleLoader__.load({
       conflictLocalizationError: 'مسیر پروژه این نشست به فضای کاری محلی نگاشت نشد. فضای کاری محلی منطبق را بسازید یا یک قاعده مسیر اضافه کنید و دوباره حل کنید.',
       invalidManifestError: 'فایل manifest مخزن خوانده نشد. هیچ چیزی نصب نشد.',
       credentialsPassphraseError: 'همگام‌سازی اعتبارنامه‌ها به گذرواژه رمزگذاری نیاز دارد. آن را وارد کنید و دوباره تلاش کنید؛ چیزی منتقل نشد.',
-      pushed: 'ارسال شد: {written} فایل نوشته شد، {skipped} فایل بدون تغییر نادیده گرفته شد.',
+      pushedVerified: 'ارسال کامل و تأیید شد: {written} فایل نوشته شد، {skipped} فایل بدون تغییر نادیده گرفته شد.',
+      pushedAdaptive: 'اتصال قطع شده بود؛ ارسال به‌طور خودکار با قطعه‌های {size} دوباره انجام شد.',
+      pushNotVerified: 'سرور تأییدیهٔ تطبیق با مخزن را برنگرداند؛ بنابراین این ارسال ناقص در نظر گرفته می‌شود. پیش‌نمایش را باز و دوباره ارسال کنید.',
+      pushIncompleteError: 'ارسال پیش از بارگذاری متوقف شد چون برخی موارد انتخاب‌شده جمع‌آوری نشدند. موارد زیر را رفع کنید یا بخش مربوط را خاموش کنید و دوباره ارسال کنید.',
+      pushVerificationError: 'مخزن راه دور با فایل‌هایی که این ارسال بارگذاری کرد تطبیق نداشت؛ بنابراین ارسال کامل در نظر گرفته نشد. موارد زیر را بررسی و دوباره ارسال کنید.',
       pushedNoChange: 'چیزی تغییر نکرده بود؛ commit جدیدی ساخته نشد.',
       pushedChunked: 'فایل‌های بزرگ: {files} فایل در {chunks} قطعه ذخیره شد.',
       pulled: 'دریافت شد: {installed} نصب، {staged} موقت.',
       pulledFailed: 'دریافت شد: {installed} نصب، {staged} موقت، {failed} ناموفق.',
-      pushWarnings: '{count} فایل در این ارسال قرار نگرفتند:',
       pullFailures: '{count} فایل مخزن نصب نشدند:',
       repoCreated: 'مخزن خصوصی {repo} ساخته شد.',
       repoExists: 'مخزن از قبل وجود دارد: {repo}.',
@@ -624,9 +630,17 @@ window.__ModuleLoader__.load({
               'token_failed': 'authFailed',
               'missing_client_id': 'authMissingClient',
               'device_code_failed': 'authDeviceCode',
+              'push-incomplete': 'pushIncompleteError',
+              'push-verification': 'pushVerificationError',
             })[payload?.code]
-            if (typeof translationKey === 'string') throw new Error(t(translationKey))
-            throw new Error(payload?.error ?? t('errorHttp', { status: response.status }))
+            const failure = (message) => {
+              const thrown = new Error(message)
+              if (typeof payload?.code === 'string') thrown.code = payload.code
+              if (Array.isArray(payload?.details)) thrown.details = payload.details
+              return thrown
+            }
+            if (typeof translationKey === 'string') throw failure(t(translationKey))
+            throw failure(payload?.error ?? t('errorHttp', { status: response.status }))
           }
           return payload
         })
@@ -635,7 +649,7 @@ window.__ModuleLoader__.load({
     function formatBytes(bytes) {
       if (!Number.isFinite(bytes) || bytes < 0) return '—'
       if (bytes < 1024) return `${bytes} B`
-      const units = ['KB', 'MB', 'GB']
+      const units = ['KiB', 'MiB', 'GiB']
       let value = bytes / 1024
       let unit = 0
       while (value >= 1024 && unit < units.length - 1) {
@@ -911,6 +925,7 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null)
       const [notice, setNotice] = useState(null)
       const [issues, setIssues] = useState(null)
+      const [pushFailure, setPushFailure] = useState(null)
       const [pluginUpdateInfo, setPluginUpdateInfo] = useState(null)
       const [pluginUpdateCheckBusy, setPluginUpdateCheckBusy] = useState(false)
       const [pluginUpdateState, setPluginUpdateState] = useState(null)
@@ -1235,7 +1250,7 @@ window.__ModuleLoader__.load({
       }, [status])
 
       const run = useCallback(
-        async (name, operation, success) => {
+        async (name, operation, success, onFailure) => {
           setBusy(name)
           setNotice(null)
           setError(null)
@@ -1246,7 +1261,8 @@ window.__ModuleLoader__.load({
             await refresh()
             return value
           } catch (failure) {
-            setError(failure?.message ?? String(failure))
+            if (typeof onFailure === 'function') onFailure(failure)
+            else setError(failure?.message ?? String(failure))
             return null
           } finally {
             setBusy(null)
@@ -1367,33 +1383,46 @@ window.__ModuleLoader__.load({
       )
 
       const doPush = useCallback(
-        () =>
-          run(
+        () => {
+          setPushFailure(null)
+          return run(
             'push',
             async () => {
               const value = await call('/push', passphrase === '' ? {} : { passphrase }, t)
               setPlan(null)
+              if (value.result?.noChanges !== true && value.result?.verified !== true) {
+                throw new Error(t('pushNotVerified'))
+              }
               return value
             },
             (value) => {
-              const warnings = value.result?.warnings ?? []
-              setIssues(
-                warnings.length === 0
-                  ? null
-                  : { tone: 'warn', title: t('pushWarnings', { count: warnings.length }), items: warnings },
-              )
               if (value.result?.noChanges === true) return t('pushedNoChange')
-              const base = t('pushed', {
+              const base = t('pushedVerified', {
                 written: value.result?.writtenLogical?.length ?? value.result?.written?.length ?? 0,
                 skipped: value.result?.skippedLogical?.length ?? value.result?.skipped?.length ?? 0,
               })
-              if ((value.result?.chunkedFiles ?? 0) === 0) return base
-              return `${base} ${t('pushedChunked', {
-                files: value.result.chunkedFiles,
-                chunks: value.result.chunkCount ?? 0,
-              })}`
+              const parts = [base]
+              if ((value.result?.chunkedFiles ?? 0) > 0) {
+                parts.push(t('pushedChunked', {
+                  files: value.result.chunkedFiles,
+                  chunks: value.result.chunkCount ?? 0,
+                }))
+              }
+              if ((value.result?.adaptiveChunkRetries ?? 0) > 0) {
+                parts.push(t('pushedAdaptive', {
+                  size: formatBytes(value.result.chunkSize ?? 0),
+                }))
+              }
+              return parts.join(' ')
             },
-          ),
+            (failure) => {
+              setPushFailure({
+                message: failure?.message ?? String(failure),
+                details: Array.isArray(failure?.details) ? failure.details : [],
+              })
+            },
+          )
+        },
         [passphrase, run, t],
       )
 
@@ -2543,6 +2572,21 @@ window.__ModuleLoader__.load({
               busy === 'pull' ? t('pulling') : t('pull'),
             ),
           ),
+          pushFailure === null
+            ? null
+            : h(
+                'div',
+                { className: 'ghs-notice ghs-notice-bad', role: 'alert' },
+                h('div', null, pushFailure.message),
+                pushFailure.details.length === 0
+                  ? null
+                  : h(
+                      'ul',
+                      { className: 'ghs-issue-list' },
+                      ...pushFailure.details.map((item, index) =>
+                        h('li', { key: `push-failure-${index}` }, item)),
+                    ),
+              ),
           credentialsOn
             ? h(
                 'div',
