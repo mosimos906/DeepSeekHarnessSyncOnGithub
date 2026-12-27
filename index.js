@@ -1294,7 +1294,10 @@ export function apply(ctx, config = {}) {
   // Scheduled background sync. It deliberately does not use the Host schedule
   // service: that service wakes an Agent, which would spend model tokens on a
   // maintenance task. A plugin timer touches only GitHub.
-  ctx.inject(['timer'], (child) => {
+  // DSH 0.4 moved the official Timer service key from `timer` to `std:timer`.
+  // Injecting the old key leaves this block pending and its scheduled sync
+  // never arms. The helper methods on `ctx` require the new key as well.
+  ctx.inject(['std:timer'], (child) => {
     child.effect(() => {
       let timer = undefined
       let disposed = false

@@ -259,7 +259,7 @@ async function main() {
         config: ATTACHMENTS_ONLY,
         ...settings,
       })
-      assert.equal(first.manifest.version, 3)
+      assert.equal(first.manifest.version, 4)
       assert.equal(first.manifest.chunking.chunkBytes, 16)
       assert.equal(first.manifest.chunking.thresholdBytes, 32)
       assert.equal(first.chunkedFiles, 1)
@@ -336,7 +336,7 @@ async function main() {
       assert.equal(shrunk.chunkedFiles, 0)
       assert.equal(shrunk.removedChunks, Math.ceil(replacement.length / 16))
       assert.equal(remote.paths().filter(isChunkStoragePath).length, 0)
-      assert.equal(shrunk.manifest.version, 3, 'the chunked format marker stays sticky')
+      assert.equal(shrunk.manifest.version, 4, 'the chunked/environment format marker stays sticky')
       assert.deepEqual(await readFile(join(homeB, 'attachments', 'big.bin')), original)
     })
 

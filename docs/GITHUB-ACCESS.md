@@ -8,7 +8,7 @@ This guide explains every way to give **DSH GitHub Sync** access to a private Gi
 
 The plugin's Host code and the full guides live in this package. The target API host is `api.github.com` (GitHub.com); GitHub Enterprise Server is not supported.
 
-This guide covers repository access only. Project source files inside a workspace are never uploaded; the plugin syncs DSH session history, the workspace registry and DSH configuration, and maps workspace paths for each machine. See [the README](../README.md) for that mapping and the two-device workflow.
+This guide covers repository access only. Project source files inside a workspace are never uploaded; the plugin syncs DSH session history, the workspace registry and its DSH 0.4 environments, and DSH configuration, and maps workspace paths for each machine. See [the README](../README.md) for that mapping and the two-device workflow.
 
 ## 1. What access the plugin needs
 
@@ -70,7 +70,7 @@ Then enter the same `owner/name` in the panel. The plugin's `Create private repo
 - The default branch setting is `main`. Change **Device and branch → Branch** if you want a different branch. On the first push to an empty repository, the plugin seeds that branch.
 - Keep the repository **Private**. The Host refuses all sync operations against a public repository. If a repository was made public by mistake, make it private immediately, then review who could read it.
 - Use one repository per vault. One repository can serve many DSH installations, but do not share a vault between unrelated people.
-- Files above 1 MiB are split into 1 MiB chunks (with automatic 512 KiB and 256 KiB fallback after upload failures) and the vault becomes format 3 on the first large-file push. Update **every** device to plugin 1.3.0 or later before that push; older clients refuse a format-3 vault instead of misreading the chunk descriptors.
+- Files above 1 MiB are split into 1 MiB chunks (with automatic 512 KiB and 256 KiB fallback after upload failures). Every mapped push writes vault format 4, which adds DSH 0.4 workspace environments and portable session environment ids to format 3's chunk support. Update **every** device to DSH `0.4.0-rc.1` and plugin **1.4.0** or later before syncing; older clients refuse a format-4 vault instead of misreading it.
 
 ## 3. Method A: fine-grained personal access token (recommended)
 
@@ -270,6 +270,8 @@ This prints `true` for a private repository. If you are not using `gh`, make an 
 | `No GitHub OAuth App Client ID` | Client ID was not pasted or not saved yet | Paste the Client ID from your OAuth App into the sign-in field |
 | `The device code expired` or authorization timed out | The code was not entered in time, was cancelled, or the app/page was left waiting too long | Start sign-in again and enter the new code promptly |
 | OAuth sign-in succeeds but stops working later | The OAuth App issued an expiring user token, or the authorization was revoked | Sign in again, or use a personal access token/`gh` login for long-lived unattended use |
+| The Plugins page marks GitHub Sync incompatible, or its sidebar entry disappears after a DSH upgrade | The installed plugin is 1.3.0 or older, whose `engines.dsh` accepts only DSH 0.3.x | Update DSH to `0.4.0-rc.1` or later and install plugin 1.4.0 or later. Do not use a version exemption for this plugin. |
+| A device with plugin 1.3.0 or older reports that the vault uses format 4 | Another device already pushed with plugin 1.4.0, which writes the DSH 0.4 environment format | Upgrade that device to DSH `0.4.0-rc.1` and plugin 1.4.0. On DSH 0.3 stay on plugin 1.3.0 and do not pull the format-4 vault. |
 | `The credential encryption passphrase must be at least 8 characters` | **API credentials** section is enabled but no valid passphrase was entered | Enter a passphrase of at least 8 characters for that operation; it is not stored and cannot be recovered |
 | Push fails with `File is too large` | A payload reached the GitHub blob guard without being chunked, or a custom/third-party client wrote an oversized blob | Update the plugin on the sending device; files above 1 MiB should be split automatically into 1 MiB chunks. A pre-existing oversized blob from an older client must be removed or reduced before the next push. |
 | Push stops with “selected item(s) could not be collected” | A selected local item was unreadable or skipped, for example a session, preset or attachment, a missing enabled prompt file, a scan limit, or a malformed workspace registry | Fix or unlock the named items, or disable that section. The plugin intentionally refuses a partial push instead of reporting success; nothing was uploaded. |

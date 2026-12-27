@@ -2,7 +2,7 @@
 
 **English** | [فارسی](README.fa.md)
 
-GitHub Sync is a DeepSeek Harness (DSH) plugin that adds a **GitHub sync** entry to the left sidebar. It pushes your sessions, workspaces, agent presets and plugin inventory to a private GitHub repository, and pulls them on another DSH installation while mapping workspace paths to that machine. Project source files are never synced.
+GitHub Sync is a DeepSeek Harness (DSH) plugin that adds a **GitHub sync** entry to the left sidebar. It pushes your sessions, workspaces (including DSH 0.4 environment directories), agent presets and plugin inventory to a private GitHub repository, and pulls them on another DSH installation while mapping workspace paths to that machine. Project source files are never synced.
 
 The full private-repository access guides are available in both languages:
 
@@ -17,6 +17,7 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 - **Two installations** — one plugin and one private repository connect two DSH installations on one PC or on two separate devices.
 - **Automatic workspace path mapping** — workspace ids are aligned and paths are mapped from existing local workspaces, matching title and folder name, learned path prefixes or your home directory. A path that cannot be inferred is skipped, never pointed at the other PC.
 - **Workspace list with local path fields** — the first device publishes every workspace's name and original path in `storages/workspace-catalog.json`; the other device lists them and asks only for the local folder of each workspace that still needs one.
+- **DSH 0.4 workspace environments** — reads both workspace domain version 2 and version 3, preserves each device's real environment id, and uses deterministic portable environment ids only inside the vault. Session `environment/change` events and directory resources, including secondary directories, follow the same cross-device path mapping.
 - **Project files stay outside the sync** — source files, `.git`, builds and IDE metadata never travel. Keep using your normal Git/IDE workflow (for example Visual Studio with an internal GitHub server).
 - **Private repository only** — the Host checks that the target repository is private and refuses plan, push and pull operations on a public repository.
 - **Two ways to grant access in the panel** — paste a fine-grained or classic personal access token, or sign in through an OAuth App device flow. The panel also discovers `GITHUB_TOKEN`/`GH_TOKEN` and a `gh auth login` on the machine.
@@ -31,9 +32,9 @@ This package is derived from the MIT-licensed `dsh-sync-station` project and add
 
 ## Requirements
 
-- DeepSeek Harness `0.3.0-rc.2` or a later `0.3.x` release (declared through `engines.dsh`).
+- DeepSeek Harness `0.4.0-rc.1` or a later `0.4.x` release (declared through `engines.dsh`). DSH 0.3 is not supported by plugin 1.4.0, because its workspace registry cannot read the version-3 registry that DSH 0.4 requires.
 - A GitHub.com account and a private repository. GitHub Enterprise Server is not supported; the API host is fixed to `api.github.com`.
-- A private repository for this build. The plugin reads vault formats 2 and 3; format 3 is written as soon as a file needs chunking. Update **every** device to plugin 1.3.0 or later for verified pushes, the current panel, workspace-list UI and format-3 support. A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
+- A private repository for this build. The plugin reads vault formats 2, 3 and 4. Every mapped push writes format 4, which carries DSH 0.4 workspace environments and portable environment ids. Update **every** device to DSH `0.4.0-rc.1` and plugin **1.4.0** or later before syncing; older plugins refuse a format-4 vault instead of misreading it. A format-1 repository written by the previous `dsh-sync-station` layout is refused rather than misread.
 - Network access from the machine running DSH to GitHub.
 - Git on the PATH of the environment that runs DSH when installing from the Git repository (Option B). The release tarball (Option A) does not need Git.
 - A personal access token, an OAuth App, the GitHub CLI, or a DSH-stored token. The plugin itself ships no embedded token or OAuth App.
@@ -47,11 +48,11 @@ The plugin source lives in [mosimos906/DeepSeekHarnessSyncOnGithub](https://gith
 1. Open **Plugins** in DSH.
 2. Choose **Add plugin**.
 3. Enter this release asset URL and choose **Install**:
-   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.3.0/dsh-github-sync-1.3.0.tgz`
+   - `https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.4.0/dsh-github-sync-1.4.0.tgz`
 4. Make sure the **GitHub sync** bundle and row are enabled.
 5. Open **GitHub sync** in the left sidebar. If it is not visible yet, reload the window once after installation.
 
-The release tarball is a packaged snapshot of version 1.3.0. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option, the in-panel update button, or install a newer release tarball.
+The release tarball is a packaged snapshot of version 1.4.0. DSH downloads it over HTTPS and does not invoke Git. To pick up later changes, use the Git option, the in-panel update button, or install a newer release tarball.
 
 ### Option B — Git repository (requires Git)
 
@@ -78,7 +79,7 @@ If the `dsh` command is on PATH, install the bundle into a profile with one of t
 dsh plugin --profile <profile> add github:mosimos906/DeepSeekHarnessSyncOnGithub
 
 # Release tarball install (no Git required)
-dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.3.0/dsh-github-sync-1.3.0.tgz
+dsh plugin --profile <profile> add https://github.com/mosimos906/DeepSeekHarnessSyncOnGithub/releases/download/v1.4.0/dsh-github-sync-1.4.0.tgz
 
 # Remove the plugin and its bundle layer
 dsh plugin --profile <profile> remove dsh-github-sync
@@ -149,33 +150,39 @@ The plugin reads the DSH home from `DSH_HOME` and the profile name from `DSH_PRO
 
 ## How workspace paths map across machines
 
-The plugin treats **workspace ids as the stable identity** and maps the absolute project directory for each machine. It never copies source files, `.git`, build output or IDE metadata. Cloning, checking out and updating projects (Visual Studio, an internal Git server, and so on) stays your normal workflow. The sync covers only DSH state: session logs, the workspace registry, presets and the plugin inventory.
+The plugin treats **workspace ids as the stable identity** and maps the absolute directories of each workspace's DSH environment for each machine. In DSH 0.4 a workspace names a default environment whose first directory is its main directory; later directories are additional resources. It never copies source files, `.git`, build output or IDE metadata. Cloning, checking out and updating projects (Visual Studio, an internal Git server, and so on) stays your normal workflow. The sync covers only DSH state: session logs, the workspace registry and environments, presets and the plugin inventory.
 
-When a workspace is pulled on the second device, its local directory is chosen in this order:
+DSH creates an environment id independently on each device when it upgrades a version-2 registry. The vault therefore addresses each workspace's environment by a deterministic UUID derived from the workspace id, while each device keeps its real DSH environment id locally. Session `environment/change` events are translated at the vault boundary, so the same logical environment can have different local ids on two machines.
 
-1. **Same workspace id** — if this device already has a workspace with that id, its current path is kept.
+When a workspace is pulled on the second device, its local main directory is chosen in this order:
+
+1. **Same workspace id** — if this device already has a workspace with that id, its current local environment and directories are kept. If the repository environment has a newer `updatedAt`, its directory list is mapped to local paths and replaces the local resource list; the local DSH environment id stays.
 2. **Likely local counterpart** — a local workspace with a different id is matched by overlapping session ids, an identical path, or the same title and folder name. A title-only or folder-only coincidence is left unpaired, so the workspace falls through to the prefix, home-directory and existing-path rules below. The local id is renamed to the repository's id so both devices converge; the local path is kept.
 3. **Prefix rule** — a remote-to-local path-prefix rule is used. Manual rules added in the panel take priority. A rule is also learned from every matched pair: one match between `C:/Work/AI/Project` and `D:/Projects/AI/Project` lets other workspaces under the first root map into the second. The longest matching prefix wins.
 4. **Home directory** — if the remote path is under a known home prefix (`C:\Users\<name>`, `/home/<name>` or `/Users/<name>`) and the same relative folder exists under this device's home directory, that folder is used.
 5. **Same path** — if the remote path itself exists on this device, it is used.
 6. **Unresolved** — the workspace and its sessions are skipped for this pull, and the panel names the workspace. Create a local DSH workspace for the project (same title and folder name), or add a prefix rule, then pull again. The plugin never points a pulled workspace at the other machine's path.
 
+The same mapping rules apply to a secondary environment directory. A secondary directory that only names a folder on the origin machine and cannot be mapped is omitted from this device's environment; the workspace is still installed when its main directory is resolved. Environment directory lists merge by `updatedAt`, so adding or reordering directories on one device travels on the next sync, while two concurrent edits resolve to the later timestamp.
+
 Manual prefix rules are edited under **Workspace path mapping** in the panel. They are stored only in this device's profile and are never uploaded. Mapping requires **Workspaces** to be enabled whenever **Sessions** are being synced; the panel shows a warning for the unsupported combination, and the Host refuses it.
 
-The first device also writes `storages/workspace-catalog.json` beside `storages/workspace.json`. It lists each workspace's id, title and original path in workspace order and is rebuilt on every push, so a newly added workspace appears after the next push. On another device the **Workspace path mapping** card presents those entries with their original paths. A workspace already matched to a local workspace or a path rule is shown with its mapped path; only a workspace with no local mapping yet gets a local-path field. Saving a path stores an exact device-local mapping rule for that original path and is not uploaded. The catalog is a convenience view; `storages/workspace.json` remains the DSH registry that pull applies.
+The first device also writes `storages/workspace-catalog.json` beside `storages/workspace.json`. It lists each workspace's id, title and environment main directory in workspace order and is rebuilt on every push, so a newly added workspace appears after the next push. On another device the **Workspace path mapping** card presents those entries with their original paths. A workspace already matched to a local workspace or a path rule is shown with its mapped path; only a workspace with no local mapping yet gets a local-path field. Saving a path stores an exact device-local mapping rule for that original path and is not uploaded. The catalog is a convenience view; `storages/workspace.json` remains the DSH registry that pull applies.
 
-Only sessions whose `cwd` is inside a synchronized workspace get a portable vault cwd (`dsh-workspace://<workspace-id>[/relative]`). On pull the plugin resolves that to the local workspace directory and installs the session under the directory key for that path. Sessions outside every workspace travel with their original path. A saved working-directory change inside a session (a `workspace-root/change` event) is not path-rewritten; when that old directory is missing on the new device, DSH falls back to the session's original project, which is mapped.
+Only sessions whose `cwd` is inside a directory of a synchronized workspace environment get a portable vault cwd. The main directory uses `dsh-workspace://<workspace-id>[/relative]`; a secondary environment directory uses `dsh-workspace://<workspace-id>//<resource-index>[/relative]`. On pull the plugin resolves that against the local environment and installs the session under the directory key for that local path. Sessions outside every environment directory travel with their original path.
+
+The `environment/change` event in a DSH 0.4 session log names the DSH environment id, so the plugin rewrites that id on upload to the portable vault id and back to the local environment id on pull. It rewrites only affected Zstandard frames; unrelated session frames keep their exact bytes. A saved working-directory change event inside a session (for example `workspace-root/change`) is still not path-rewritten; when that old directory is missing on the new device, DSH falls back to the session's original project, which is mapped.
 
 The workspace registry is a DSH domain file loaded at startup. A workspace id alignment or addition written by a pull becomes visible after DSH restarts; the panel appends a restart reminder when it updates the registry. A device with a local workspace that looks like a repository workspace but has a different id is refused on push and told to pull first.
 
-The vault uses format version 3 once a file is chunked, and format version 2 otherwise. This build reads both and refuses repositories written in the older format 1 rather than misread their paths. Use a fresh private repository if the repository is still format 1. Because format 3 requires chunk-aware readers, update every device to plugin 1.3.0 or later before the first large-file push.
+The vault writes format version 4 for every mapped push: it adds portable DSH 0.4 environment ids and the version-3 workspace/environment document on top of chunk support. This build reads formats 2, 3 and 4 and refuses repositories written in the older format 1 rather than misread their paths. Use a fresh private repository if the repository is still format 1. Format 4 requires plugin 1.4.0 or later, and DSH 0.4 requires a version-3 local workspace registry, so update **every** device before the next push or pull.
 
 ## What travels
 
 | Section | Default | What is transferred |
 | --- | --- | --- |
-| Sessions and message history | On | DSH session logs, grouped by session id; sessions inside a workspace carry a portable workspace-relative `cwd` and are stored under the canonical workspace project key |
-| Workspaces, order, archive and pins | On | Workspace records and their session memberships, merged by workspace id; local paths are kept, remote-only paths are mapped, source files are not included; a readable `storages/workspace-catalog.json` lists workspace names and original paths |
+| Sessions and message history | On | DSH session logs, grouped by session id; sessions inside a workspace environment carry a portable cwd and are stored under the canonical workspace project key; DSH 0.4 `environment/change` ids are stored in portable form |
+| Workspaces, environments, order, archive and pins | On | Version-3 workspace records with their default environments and ordered directory resources, merged by workspace id; local environment ids and paths are kept, remote-only paths/resources are mapped, source files are not included; a readable `storages/workspace-catalog.json` lists workspace names and main-directory paths |
 | Agent presets | On | Files under `~/.dsh/.agent-presets` |
 | Plugin inventory | On | The profile `package.json` and `cordis.patch.yml`; plugin packages and project source files are not transferred |
 | Custom prompt | Off | User-level `prompt-inject.md` |
@@ -193,9 +200,9 @@ The plugin inventory is a list of dependencies and bundle choices, not plugin co
 - **Pull backs up before replacing.** The previous file is copied under `~/.dsh/storages/sync-station/backups/` with a sidecar recording its original absolute path. The panel can list backups and restore them.
 - **A running session is staged.** If a pull would replace a session that this DSH process still has open, the incoming log is written to `~/.dsh/storages/sync-station/incoming/<session-id>/` and reported as staged. Close the session and pull again to install it.
 - **Divergent sessions pause the flow.** Append-only logs are compared by lines. The longer prefix wins automatically; when both sides have events the other lacks, the panel shows both copies and offers **Keep local** or **Use repository**. A plain pull skips a divergent session rather than overwriting it.
-- **Workspace records merge by id.** A known workspace keeps this device's local path. New workspace ids are added, session membership and archive/pin state are merged, and a non-session push keeps another device's workspace records instead of deleting them. A local workspace that likely duplicates a repository workspace is refused on push until the device pulls.
+- **Workspace records merge by id.** A known workspace keeps this device's local environment id and directories; its environment directory list takes the newer `updatedAt`, while the vault stores paths as hints and the next pull maps them. New workspace ids are added, session membership and archive/pin state are merged, and a non-session push keeps another device's workspace records instead of deleting them. A local workspace that likely duplicates a repository workspace is refused on push until the device pulls.
 - **Workspace path mapping is automatic where it can be inferred.** Shared sessions, matching title and folder, a path prefix learned from a matched pair, or a matching home-directory relative path map a workspace. Manual prefix rules in the panel cover the rest. An unmappable workspace and its sessions are skipped with a warning, not given the other machine's path.
-- **Portable session paths.** Sessions inside a workspace use a workspace-relative cwd in the vault and a canonical vault directory. This keeps their content identical across machines, so pushing an unchanged vault after a pull creates no new commit.
+- **Portable session paths and environment ids.** Sessions inside an environment use a workspace-relative cwd in the vault and a canonical vault directory; `environment/change` events use the deterministic vault environment id. Local environment ids stay unchanged on each device. This keeps the payload identical across machines, so pushing an unchanged vault after a pull creates no new commit even when the two devices generated different DSH environment ids.
 - **Workspace registry changes need a DSH restart.** The pulled registry file is merged, but DSH loads the workspace domain at startup. The panel reports when a restart is needed.
 - **Private repositories are enforced.** A public repository is shown as **Public** and no preview, push or pull is allowed against it. Change its visibility on GitHub first.
 - **Preview is session-focused.** **Preview session changes** compares session history and workspace mapping. Presets, plugins and other profile files are verified by the push or pull itself.
@@ -252,8 +259,8 @@ dsh-github-sync/
 ├── lib/
 │   ├── paths.js          DSH home/profile layout and session directory encoding
 │   ├── session-log.js    multi-frame Zstandard session log reader
-│   ├── session-map.js    portable workspace-relative session cwd rewriting
-│   ├── workspace-map.js  workspace matching, id alignment and path rules
+│   ├── session-map.js    portable session cwd and environment-id rewriting
+│   ├── workspace-map.js  workspace/environment matching, id alignment and path rules
 │   ├── vault.js          vault layout, collection and credential encryption
 │   ├── chunks.js         chunk descriptors, packing and verified reassembly
 │   ├── github.js         Git Data API client and private-repository creation
@@ -269,7 +276,7 @@ dsh-github-sync/
 ├── docs/GITHUB-ACCESS.fa.md
 ├── README.md
 ├── README.fa.md
-└── test/{chunking,drive,host,mapping,update}.mjs
+└── test/{chunking,drive,host,mapping,update,workspace-v3}.mjs
 ```
 
 ## Development and tests
@@ -283,21 +290,25 @@ node test/github-retry.mjs
 node test/host.mjs
 node test/mapping.mjs
 node test/update.mjs
+node test/workspace-v3.mjs
 ```
 
 `drive.mjs` exercises the original engine: multi-frame session logs, prefix classification, push/pull, staging, backups, conflict resolution (including a vault index update that makes the chosen copy visible to another device), a plain pull that leaves divergent history untouched, rejection of traversal paths from the repository, profile merging, credential encryption, preferences, scheduling and lossless JSON. `chunking.mjs` covers large files above the old 24 MiB cap, descriptor/chunk packing, pull reassembly and integrity checks, no-op reruns, old-chunk cleanup on replace/shrink, a missing-chunk failure that is reported instead of skipped, and chunked session comparison through plan and pull. It also covers strict collection-warning rejection before upload, the half-size transport fallback, keeping a repository's smaller recorded chunk layout, and rejection of a push whose remote tree is missing a file. `github-retry.mjs` covers GitHub's misleading 400/401 throttling of a large blob write, network retries, tree verification before the branch ref moves, recursive-tree truncation fallback, and a real credential failure not being retried. `host.mjs` exercises the real Host plugin and its route/tool surface, including PAT storage, private-repository refusal, an incomplete push returning structured details without advancing the sync timestamp, version reporting, public release checks, simulated self-update through the plugin manager, the HMR remove/install fallback and restore of the previous tarball after a failed replacement, workspace-mapping feed and the WebServer required-auth policy on every browser route. `mapping.mjs` runs two homes with different project roots through the real host-path mapping: workspace id alignment, learned prefix rules, home-directory mapping, portable session cwds, an ungrouped session that keeps its original relative path, a mapped conflict resolution, a byte-identical no-op push after pull, an append that travels back, the workspace catalog being updated when a workspace is added, per-workspace mapping by original path, and the refusal of an old vault format. `update.mjs` covers version ordering, release metadata, update-mode selection and the public release request carrying no sync token.
+
+`workspace-v3.mjs` covers DSH 0.4's version-3 workspace storage: deterministic portable environment ids, environment/change event rewriting that leaves unrelated Zstandard frames byte-identical, secondary-directory cwd tokens, a pull that keeps a device's own environment id, a no-op push when the two devices use different local environment ids, propagation of a newer environment directory list, and migration from a format-3 vault with a version-2 workspace registry.
 
 ## Known limits
 
 - Only `session.v3` and `session.v4` log names are recognized. The current DSH release writes `session.v4.jsonl.zstd`.
 - Files above 1 MiB are split into 1 MiB chunks, falling back to 512 KiB and then 256 KiB after repeated upload failures. GitHub's repository size limits still apply: chunking does not bypass the repository quota or move data to Git LFS. Smaller chunks use more API requests, so a very large push can reach GitHub's API rate limit; the plugin honors `Retry-After` and rate-limit reset headers and backs off, but the wait is not unlimited. Very large files are also read into memory while collecting or reassembling. A repository that used the earlier 8 MiB layout is re-chunked once on the next full push, after which every updated device follows the smaller recorded layout.
-- Workspace records merge by id and session membership, not field by field inside a workspace record. Existing local paths are preserved; a manual path rule applies only to a remote workspace that has no matching local workspace. Remapping an already-imported workspace after changing its local path is not automatic.
+- Workspace records merge by id and session membership, not field by field inside a workspace record. A workspace's local environment id is preserved; environment directory lists use last-writer-wins by `updatedAt`, and each remote path is mapped to this device. A manual path rule applies only to a directory that does not already map through a local workspace. Remapping an already-imported workspace after changing its local path is not automatic.
 - Workspace order follows this device's existing order. A changed workspace id is renamed locally on pull, but a device with matching local ids must pull before it pushes.
 - A session log that diverged on two devices is not three-way merged; choose one copy.
-- Sessions outside every workspace keep their original absolute cwd. Their project history still travels, but no workspace path mapping applies to them.
+- Sessions outside every directory of a synchronized workspace environment keep their original absolute cwd. Their project history still travels, but no workspace path mapping applies to them.
 - Changing a session's working directory inside a session is not remapped by this version; when the old directory is missing on another device, DSH falls back to the mapped original project.
 - A workspace registry update, including an id alignment or an added workspace, becomes visible only after DSH restarts. Pulled session logs are installed on disk immediately.
-- The vault format is 3 for repositories with chunked files and 2 otherwise. Repositories written by the upstream format-1 layout are refused rather than migrated. Format 3 requires plugin 1.1.0 or later; verified pushes, the current panel, workspace-list UI and update card require plugin 1.3.0 or later.
+- The vault format is 4 for every mapped push. It adds DSH 0.4 workspace environments and portable session environment ids to format 3's chunk support. The plugin still reads formats 2 and 3. Repositories written by the upstream format-1 layout are refused rather than migrated. Format 4 requires plugin 1.4.0 or later on every device; older plugins refuse it instead of damaging their local workspace registry.
+- Plugin 1.4.0 requires DSH `0.4.0-rc.1` or a later `0.4.x`. A device kept on DSH 0.3 must be upgraded before installing this plugin. Do not pull a format-4 vault into an older DSH installation.
 - The in-panel updater does not replace a local `link:`/`file:` checkout. A release-tarball install or an unpinned Git install is updated by installing the latest release tarball; a Git install remains on Git only when it is pinned to a full commit. An older plugin without the update card must be updated once manually.
 - The built-in OAuth device-flow sign-in does not implement refresh-token rotation. If an OAuth App issues expiring user tokens, sign in again when GitHub reports the token as expired; for unattended scheduled sync, prefer a personal access token or `gh` login.
 - Automatic startup, scheduled and turn-end runs cannot prompt for the credential passphrase, so API-credential sync is an interactive panel operation.
@@ -306,6 +317,6 @@ node test/update.mjs
 
 ## Credits and license
 
-This project is a modified fork of [`chenlie84/dsh-sync-station`](https://github.com/chenlie84/dsh-sync-station), which is MIT licensed. The original copyright and license text are retained in [LICENSE](LICENSE). The fork adds the left-sidebar and Settings surfaces, direct personal-access-token entry, private-repository enforcement, Persian UI, automatic cross-device workspace path mapping, a workspace catalog and per-workspace local-path fields, portable session cwds, resilient chunked large-file transport with verified pushes, an in-panel version check and updater, Windows-safe backup file names, correct GitHub preference merging, the `backups` GET route fix, conflict-safe pull behavior and additional tests and documentation.
+This project is a modified fork of [`chenlie84/dsh-sync-station`](https://github.com/chenlie84/dsh-sync-station), which is MIT licensed. The original copyright and license text are retained in [LICENSE](LICENSE). The fork adds the left-sidebar and Settings surfaces, direct personal-access-token entry, private-repository enforcement, Persian UI, automatic cross-device workspace path mapping, a workspace catalog and per-workspace local-path fields, portable session cwds, DSH 0.4 workspace environment mapping with portable environment ids, resilient chunked large-file transport with verified pushes, an in-panel version check and updater, Windows-safe backup file names, correct GitHub preference merging, the `backups` GET route fix, conflict-safe pull behavior and additional tests and documentation.
 
 MIT — see [LICENSE](LICENSE).

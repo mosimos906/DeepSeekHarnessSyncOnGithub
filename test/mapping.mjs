@@ -205,8 +205,8 @@ async function main() {
       profile: 'desktop',
       config: SECTION_CONFIG,
     })
-    assert.equal(result.manifest.version, 2)
-    assert.equal(result.manifest.syncFormat, 'workspace-path-map-v1')
+    assert.equal(result.manifest.version, 4)
+    assert.equal(result.manifest.syncFormat, 'workspace-env-map-v1')
     assert.equal(result.manifest.counts.sessions, 3)
     assert.equal(result.manifest.counts.workspaces, 2)
     assert.ok(result.written.includes('storages/workspace.json'))

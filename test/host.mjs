@@ -78,6 +78,7 @@ const { apply } = await import('../index.js')
 const routes = new Map()
 const credentials = new Map()
 const cleanups = []
+const injectDeps = []
 let tool
 
 const pluginManagerState = {
@@ -174,7 +175,8 @@ const ctx = {
         return undefined
     }
   },
-  inject(_deps, callback) {
+  inject(deps, callback) {
+    injectDeps.push([...deps])
     callback(ctx)
   },
   effect(fn) {
@@ -284,6 +286,11 @@ await check('registers the complete route table and the sync_station tool', asyn
   assert.ok(routes.has('/plugins/dsh-github-sync/plugin/update-status'))
   assert.equal(tool.name, 'sync_station')
   assert.deepEqual(tool.parameters.required, ['action'])
+})
+
+await check('injects the DSH 0.4 std:timer service key', async () => {
+  assert.ok(injectDeps.some((deps) => deps.includes('std:timer')), JSON.stringify(injectDeps))
+  assert.equal(injectDeps.some((deps) => deps.includes('timer')), false, 'the pre-0.4 timer key is never injected')
 })
 
 await check('starts without a repository or a credential', async () => {

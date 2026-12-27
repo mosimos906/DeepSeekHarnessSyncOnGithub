@@ -1,9 +1,9 @@
 {
   "name": "dsh-github-sync",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
-  "description": "GitHub sync for DeepSeek Harness: a left-sidebar panel that syncs sessions, workspaces, agent presets and plugin settings through a private GitHub repository, with automatic workspace path mapping across PCs, resilient chunked transport with verified pushes, and in-panel version checks and updates. Project source files are never synced.",
+  "description": "GitHub sync for DeepSeek Harness 0.4: a left-sidebar panel that syncs sessions, workspace environments, agent presets and plugin settings through a private GitHub repository, with automatic workspace path mapping across PCs, resilient chunked transport with verified pushes, and in-panel version checks and updates. Project source files are never synced.",
   "main": "./index.js",
   "license": "MIT",
   "repository": {
@@ -43,7 +43,7 @@
     "LICENSE"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
